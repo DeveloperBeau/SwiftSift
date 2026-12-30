@@ -154,3 +154,39 @@ private func fixture(_ name: String, _ options: [String: Value], analyzer: Bool 
         }
     }
 }
+
+@Test func nativeRequestsCarryOnlyQualifiedNamesAndTheSuppliedBytes() throws {
+    let sift = Tool.sift(absolute("sift"))
+    let baseline = try Samples().catalog()
+    for (family, rule, name, analyzer, expected) in [
+        ("lint", "force_cast", "forceCast", false, "lint/forceCast"),
+        ("lint", "unused_import", "unusedImport", true, "analyze/unusedImport"),
+        ("format", "duplicateImports", "duplicateImports", false, "format/duplicateImports"),
+        ("lint", "duplicate_imports", "duplicateImports", false, "lint/duplicateImports"),
+        ("format", "sortedImports", "sortedImports", false, "format/sortedImports")
+    ] {
+        let base = try #require(baseline.fixtures.first { $0.family == family })
+        let item = Fixture(family: family, rule: rule, name: name, filename: "Test.swift",
+                           input: "original", control: "other", fixed: nil, analyzer: analyzer,
+                           alias: rule == "sortedImports", correctable: false, enabled: false, sourceKit: analyzer,
+                           diagnostics: base.diagnostics, options: [:], status: base.status)
+        for index in 0..<48 {
+            let path = "-File π\(index).swift"
+            let source = Data(("💡" + String(repeating: " ", count: index) + "\r\n").utf8)
+            for fix in [false, true, false] {
+                let request = try sift.invocation(for: item, source: source, name: path,
+                                                  fix: fix, sdk: absolute("unused"))
+                #expect(request.executable == absolute("sift"))
+                let args = fix ? ["fix", "--rule", expected, "--"]
+                    : ["check", "--rule", expected, "--reporter", "json", "--"]
+                #expect(request.arguments == args)
+                #expect(request.files.count == 1)
+                #expect(request.files.first?.name == path)
+                #expect(request.files.first?.source == source)
+                #expect(request.configuration == nil)
+                #expect(request.sdk == nil)
+                #expect(!request.usesStableHashing)
+            }
+        }
+    }
+}

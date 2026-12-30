@@ -18,6 +18,18 @@
 - Evidence. The sortedImports case reports sortImports.
 - Rule. Keep the invocation key and reported identifier as separate fields.
 
+## Native rule selection
+
+- Trap. A default command can pass a clean file without running the requested check.
+- Evidence. The same default command ran for both a lint error and a missing final line break. The selected commands require different names and report streams.
+- Rule. Pass the qualified name to each check and both fixes. Compare the actual output with the independent reference entry.
+
+## Settings without a native option
+
+- Trap. A matching example can hide a setting that the command never received.
+- Evidence. The recording test supplies a matching correction without forwarding the header option. Both input and control would pass on bytes alone.
+- Rule. Report untested settings on both sources until the invocation applies them. Treat a missing analyzer context the same way.
+
 ## Stable diagnostic locations
 
 - Trap. The same correction can produce different line numbers between processes.

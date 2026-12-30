@@ -64,11 +64,21 @@ lab=Examples/RuleLab/.build/release/RuleLab
 "$lab" auditSift "$PWD/target/release/sift" > target/sift.json
 ```
 
-The audit runs the current Sift check and fix commands without changing any project file.
-It compares default behavior to each isolated reference contract.
-The current CLI cannot reproduce all the selected rules, JSON reports or exit codes.
-Even a silent successful check differs from an explicit empty JSON array.
-Expect status 1 and inspect the differences.
+The audit checks a temporary copy and fixes a separate copy.
+It runs a second fix on the actual first result.
+Each call selects the native rule. The check requests a JSON report.
+The full catalog includes rules that Sift cannot run yet. Expect status 1 and inspect the differences.
+
+Try one supported pair. Use the reference name for RuleLab.
+
+```sh
+"$lab" auditSift "$PWD/target/release/sift" lint/trailing_newline
+```
+
+This pair returns 0 when both the warning and the clean control match.
+RuleLab passes `--rule lint/trailingNewline` to Sift.
+Use the native name with <doc:CheckAndFix>.
+Analyzer entries use the analyze family in Sift and keep their lint key in the report.
 
 ### Audit the reference tools
 
@@ -104,6 +114,9 @@ A matching correction can still fail a second pass.
 Read each results entry by identifier and control.
 Check the three exit statuses and the differences array.
 A wrongFile entry means the diagnostic lacked an exact path to the trial input.
+An untestedSettings entry means the native command did not apply extra options or analyzer context.
+The audit compares the formatter examples at the reference baseline of Swift 6.0.
+A match on those examples does not verify a version switch or any additional setting.
 A checkWrote entry means the read-only command changed source bytes.
 A correction difference compares the first output with the expected bytes.
 An unstable entry compares the second output with the actual first result.

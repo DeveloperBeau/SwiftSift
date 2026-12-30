@@ -210,9 +210,9 @@ private struct Report: Decodable {
             try #require(host.calls.count == 7)
             #expect(host.calls.map(\.executable) == Array(repeating: absolute("candidate"), count: 7))
             #expect(host.calls.dropFirst().allSatisfy { $0.configuration == nil && $0.sdk == nil && !$0.usesStableHashing })
-            #expect(host.calls[1].arguments == ["check", "--"])
-            #expect(host.calls[2].arguments == ["fix", "--"])
-            #expect(host.calls[3].arguments == ["fix", "--"])
+            let check = ["check", "--rule", "format/linebreakAtEndOfFile", "--reporter", "json", "--"]
+            let fix = ["fix", "--rule", "format/linebreakAtEndOfFile", "--"]
+            #expect(host.calls.dropFirst().map(\.arguments) == [check, fix, fix, check, fix, fix])
             #expect(host.calls[3].files.first?.source == (bad && index == 1 && expected.contains("correction")
                 ? Data("actual".utf8) : Data("let x = 1\n".utf8)))
         }
@@ -281,6 +281,9 @@ private struct Report: Decodable {
     #expect(report.failedSiftChecks == 1)
     #expect(report.matchingPairs == 0)
     #expect(report.results.flatMap(\.differences) == ["failedCheck"])
+    let check = ["check", "--rule", "lint/forceCast", "--reporter", "json", "--"]
+    let fix = ["fix", "--rule", "lint/forceCast", "--"]
+    #expect(host.calls.dropFirst().map(\.arguments) == [check, fix, fix, check, fix, fix])
     #expect(result.0 == 1)
 }
 
@@ -307,4 +310,122 @@ private struct Report: Decodable {
     #expect(report.matchingCorrectionBytes == 0)
     #expect(report.results.flatMap(\.differences) == ["correction", "unstable", "correction", "unstable"])
     #expect(wrong.calls.last?.files.first?.source == Data("a".utf8))
+}
+
+@Test func matchingDataCannotProveUnappliedSettingsOrAnalyzerContext() throws {
+    let d = DataSet()
+    let cases: [([String: Value], Bool, String, Bool)] = [
+        (["swiftVersion": .text("6.0"), "header": .text("strip")], false, "format", true),
+        ([:], false, "format", false),
+        (["swiftVersion": .text("5.9")], false, "format", true),
+        (["swiftVersion": .text("6.0")], false, "format", false),
+        (["warning": .integer(2)], false, "lint", true),
+        ([:], true, "lint", true),
+        ([:], false, "lint", false),
+        (["swiftVersion": .text("6.0")], false, "lint", true),
+    ]
+    let catalog = try Samples().catalog()
+    for (options, analyzer, family, blocked) in cases {
+        let base = try #require(catalog.fixtures.first { $0.family == family })
+        let item = Fixture(family: base.family, rule: base.rule, name: base.name, filename: base.filename,
+                           input: base.input, control: base.control, fixed: base.fixed, analyzer: analyzer,
+                           alias: false, correctable: base.correctable, enabled: true, sourceKit: analyzer,
+                           diagnostics: base.diagnostics, options: options, status: base.status)
+        for isSift in [true, false] {
+            for control in [false, true] {
+                let text = control ? base.control : base.input
+                let modified = family == "format" ? d.clean : text
+                let output = control ? "[]" : (family == "format" ? d.finding : d.warning)
+                let errors = !control && family == "format" ? d.error : ""
+                let check = observed(control ? 0 : Int32(base.status), output, errors, text)
+                let fix = observed(0, "", "", modified)
+                let row = try AuditResult(item: item, control: control, isSift: isSift,
+                                          check: check, fix: fix, repeated: fix)
+                var expected: [AuditResult.Difference] = isSift && blocked ? [.untestedSettings] : []
+                if isSift && !control && family == "lint" { expected.append(.failedCheck) }
+                #expect(row.differences == expected)
+            }
+        }
+    }
+}
+
+@Test func aRejectedRuleCannotCountAsACompletedCleanCheck() throws {
+    let d = DataSet()
+    let bad = observed(2, "", "sift: error: Unsupported rule name.\n", d.failing)
+    let clean = observed(2, "", "sift: error: Unsupported rule name.\n", d.clean)
+    let host = Recorder([d.sift, bad, bad, bad, clean, clean, clean])
+    let (status, json) = try Audit(catalog: Samples().catalog(), runner: host)
+        .run(["auditSift", absolute("candidate"), "format/linebreakAtEndOfFile"])
+    let report = try JSONDecoder().decode(Report.self, from: json)
+    #expect(status == 1)
+    #expect(report.failedSiftChecks == 2)
+    #expect(report.matchingPairs == 0)
+    #expect(report.missedTriggers == 0)
+    #expect(report.differingSources == 2)
+    #expect(report.requiredCorrections == 1)
+    #expect(report.matchingCorrectionBytes == 0)
+    #expect(host.results.isEmpty)
+    #expect(host.calls.count == 7)
+    #expect(report.results.map(\.differences) == [
+        ["failedCheck", "checkStatus", "checkErrors", "diagnostics",
+         "fixStatus", "fixOutput", "correction", "repeatStatus", "repeatOutput"],
+        ["failedCheck", "checkStatus", "checkErrors", "diagnostics",
+         "fixStatus", "fixOutput", "repeatStatus", "repeatOutput"]
+    ])
+}
+
+
+@Test func aMatchingCorrectionCannotHideAMissingOptionInTheReport() throws {
+    let sample = Samples()
+    let d = DataSet()
+    let clean = #"{"swiftVersion":"6.0"}"#
+    let configured = #"{"header":"strip","swiftVersion":"6.0"}"#
+    for needsOption in [false, true, false] {
+        let options = needsOption ? configured : clean
+        let source = sample.format.replacingOccurrences(of: clean, with: options)
+        let inventory = sample.formatInventory.replacingOccurrences(of: clean, with: options)
+        let catalog = try RuleCatalog(cases: Data("[\(source)]".utf8), inventory: inventory)
+        let runner = Recorder([d.sift] + d.passes)
+        let (status, data) = try Audit(catalog: catalog, runner: runner).run(["auditSift", absolute("candidate")])
+        let report = try JSONDecoder().decode(Report.self, from: data)
+        let differences: [[String]] = needsOption ? [["untestedSettings"], ["untestedSettings"]] : [[], []]
+        #expect(status == (needsOption ? 1 : 0))
+        #expect(report.matchingPairs == (needsOption ? 0 : 1))
+        #expect(report.differingSources == (needsOption ? 2 : 0))
+        #expect(report.matchingCorrectionBytes == 1)
+        #expect(report.results.map(\.differences) == differences)
+        #expect(runner.calls.count == 7)
+    }
+}
+
+@Test func aNativeWarningUsesItsReferenceIdentifierAndUnchangedCleanControl() throws {
+    let sample = Samples()
+    let d = DataSet()
+    let source = sample.lint.replacingOccurrences(of: #""Error""#, with: #""Warning""#)
+        .replacingOccurrences(of: #""status":2"#, with: #""status":0"#)
+    let catalog = try RuleCatalog(cases: Data("[\(source)]".utf8), inventory: sample.lintInventory)
+    let input = "NSNumber() as! Int\n"
+    let control = "NSNumber() as? Int\n"
+    let warning = d.warning.replacingOccurrences(of: #""Error""#, with: #""Warning""#)
+    let fixed = observed(0, "", "", input)
+    let clean = observed(0, "", "", control)
+    for (id, matches) in [("force_cast", true), ("forceCast", false), ("force_cast", true)] {
+        let diagnostic = warning.replacingOccurrences(of: "force_cast", with: id)
+        let host = Recorder([d.sift, observed(0, diagnostic, "", input), fixed, fixed,
+                             observed(0, "[]", "", control), clean, clean])
+        let result = try Audit(catalog: catalog, runner: host)
+            .run(["auditSift", absolute("candidate"), "lint/force_cast"])
+        let report = try JSONDecoder().decode(Report.self, from: result.1)
+        let check = ["check", "--rule", "lint/forceCast", "--reporter", "json", "--"]
+        let fix = ["fix", "--rule", "lint/forceCast", "--"]
+        #expect(host.calls.dropFirst().map(\.arguments) == [check, fix, fix, check, fix, fix])
+        #expect(host.calls.dropFirst().compactMap { $0.files.first?.source } ==
+            [input, input, input, control, control, control].map { Data($0.utf8) })
+        #expect(report.results.map(\.identifier) == ["lint/force_cast", "lint/force_cast"])
+        #expect(report.results.flatMap(\.differences) == (matches ? [] : ["diagnostics"]))
+        #expect(report.failedSiftChecks == 0)
+        #expect(report.differingSources == (matches ? 0 : 1))
+        #expect(report.matchingPairs == (matches ? 1 : 0))
+        #expect(result.0 == (matches ? 0 : 1))
+    }
 }

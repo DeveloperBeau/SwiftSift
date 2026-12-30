@@ -16,7 +16,7 @@ struct AuditResult: Encodable {
     let differences: [Difference]
 
     enum Difference: String, Encodable {
-        case checkWrote, checkStatus, failedCheck, missing, unexpected, diagnostics, wrongFile, checkErrors
+        case untestedSettings, checkWrote, checkStatus, failedCheck, missing, unexpected, diagnostics, wrongFile, checkErrors
         case fixStatus, fixOutput, correction, repeatStatus, repeatOutput, unstable
     }
 
@@ -40,6 +40,11 @@ struct AuditResult: Encodable {
         requiresChange = !control && item.correctable
         changed = fix.files[0] != source
         var issues: [Difference] = []
+        // A name alone cannot verify extra options or a compilation database.
+        if isSift && (item.analyzer || !item.options.isEmpty
+            && !(item.family == "format" && item.options == ["swiftVersion": .text("6.0")])) {
+            issues.append(.untestedSettings)
+        }
         if check.files[0] != source { issues.append(.checkWrote) }
         if isSift && check.status == 2 { issues.append(.failedCheck) }
         if check.status != expectedStatus { issues.append(.checkStatus) }

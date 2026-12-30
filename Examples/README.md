@@ -84,7 +84,16 @@ It does not download anything. Use only trusted binaries.
 "$lab" auditReferences "$(command -v swiftlint)" "$(command -v swiftformat)" "$(xcrun --sdk macosx --show-sdk-path)" > target/references.json
 ```
 
-Append a single key such as `lint/force_cast` before the redirection to select one rule.
+Append one reference key before the redirection to select a pair.
+
+```sh
+"$lab" auditSift "$PWD/target/release/sift" lint/trailing_newline
+"$lab" auditSift "$PWD/target/release/sift" format/linebreaks
+```
+
+The audit selects the corresponding Sift name for the check and both fixes.
+For example, `lint/trailing_newline` becomes `lint/trailingNewline`.
+An unsupported check is a difference. Extra settings and analyzer context that Sift cannot apply also prevent a match.
 Read the [audit guide](../Documentation/SwiftSift.docc/RuleLab.md) before interpreting results.
 
 ## Benchmark local executables
