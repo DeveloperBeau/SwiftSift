@@ -518,3 +518,582 @@ fn scannerPreservesEarlierBytesForTheFirstAmbiguousFragment() {
         }
     }
 }
+
+#[test]
+fn dollarNamesStayWholeWithoutSwallowingOperatorsOrSeparators() {
+    for name in [
+        "$0",
+        "$17",
+        "$0001",
+        "$0name",
+        "$value",
+        "$_extra",
+        "$π",
+        "$💡",
+        "$$2",
+        "π$7a",
+        "name$",
+        "a$b",
+        "a$\u{301}",
+        "$\u{301}",
+        "$0$1",
+    ] {
+        expect(name, &[(word, name)]);
+    }
+    expect("$", &[(unknown, "$")]);
+    expect("$+1", &[(unknown, "$"), (symbol, "+"), (literal, "1")]);
+    expect(
+        "π$?.$2!",
+        &[
+            (word, "π$"),
+            (symbol, "?"),
+            (symbol, "."),
+            (word, "$2"),
+            (symbol, "!"),
+        ],
+    );
+    expect(
+        "$0.1.2",
+        &[
+            (word, "$0"),
+            (symbol, "."),
+            (literal, "1"),
+            (symbol, "."),
+            (literal, "2"),
+        ],
+    );
+    expect(
+        "$0+$1// $2",
+        &[
+            (word, "$0"),
+            (symbol, "+"),
+            (word, "$1"),
+            (comment, "// $2"),
+        ],
+    );
+    expect(
+        "\"$0\" $0",
+        &[(literal, "\"$0\""), (whitespace, " "), (word, "$0")],
+    );
+}
+
+#[test]
+fn aDirectiveKeywordStaysWholeButAPoundMacroHasItsOwnName() {
+    for directive in [
+        "#if",
+        "#elseif",
+        "#else",
+        "#endif",
+        "#available",
+        "#unavailable",
+        "#sourceLocation",
+    ] {
+        expect(directive, &[(symbol, directive)]);
+    }
+    for name in [
+        "ifx",
+        "if_",
+        "sourceLocationInfo",
+        "availableiOS",
+        "file",
+        "fileID",
+        "filePath",
+        "line",
+        "column",
+        "function",
+        "selector",
+        "_hasSymbol",
+        "Preview",
+        "expect",
+        "error",
+        "warning",
+        "π",
+        "macro3",
+    ] {
+        expect(&format!("#{name}"), &[(symbol, "#"), (word, name)]);
+    }
+    expect("#if0", &[(symbol, "#if"), (literal, "0")]);
+    expect("#ifπ", &[(symbol, "#if"), (word, "π")]);
+    expect("#if$flag", &[(symbol, "#if"), (word, "$flag")]);
+    expect(
+        "#if DEBUG\n#file\n#endif",
+        &[
+            (symbol, "#if"),
+            (whitespace, " "),
+            (word, "DEBUG"),
+            (whitespace, "\n"),
+            (symbol, "#"),
+            (word, "file"),
+            (whitespace, "\n"),
+            (symbol, "#endif"),
+        ],
+    );
+    expect(
+        "#\"#if\"#// #file",
+        &[(literal, "#\"#if\"#"), (comment, "// #file")],
+    );
+    expect("##file", &[(unknown, "##"), (word, "file")]);
+    expect("#2", &[(unknown, "#"), (literal, "2")]);
+    error("#/foo/#", "Unsupported regex delimiter at byte 0");
+}
+
+#[test]
+fn decimalFractionsAndExponentsStopBeforeMemberAccessAndRanges() {
+    for value in [
+        "0",
+        "10",
+        "1_2_",
+        "0.0",
+        "0.123",
+        "1.2_3",
+        "4e3",
+        "4E3",
+        "1e-15",
+        "9e+10",
+        "123_456.0_1e-8",
+        "1E2_3",
+    ] {
+        expect(value, &[(literal, value)]);
+    }
+    for (source, whole, member) in [
+        ("1.0.description", "1.0", "description"),
+        ("1.e2", "1", "e2"),
+        ("3._5", "3", "_5"),
+        ("1.数", "1", "数"),
+    ] {
+        expect(source, &[(literal, whole), (symbol, "."), (word, member)]);
+    }
+    expect("0.1.2", &[(literal, "0.1"), (symbol, "."), (literal, "2")]);
+    expect(
+        "1...2.5",
+        &[(literal, "1"), (symbol, "..."), (literal, "2.5")],
+    );
+    expect(
+        "1.1..<1.2",
+        &[(literal, "1.1"), (symbol, "..<"), (literal, "1.2")],
+    );
+    expect(
+        "1e+π",
+        &[(literal, "1"), (word, "e"), (symbol, "+"), (word, "π")],
+    );
+    expect("1E-", &[(literal, "1"), (word, "E"), (symbol, "-")]);
+    expect("1e_3", &[(literal, "1"), (word, "e_3")]);
+    expect("1e", &[(literal, "1"), (word, "e")]);
+    expect("1.", &[(literal, "1"), (symbol, ".")]);
+    expect(
+        "1.0e2-3",
+        &[(literal, "1.0e2"), (symbol, "-"), (literal, "3")],
+    );
+}
+
+#[test]
+fn aPeriodAppliesToOneMemberIndexAcrossTrivia() {
+    expect(
+        "tuple.0.1.2",
+        &[
+            (word, "tuple"),
+            (symbol, "."),
+            (literal, "0"),
+            (symbol, "."),
+            (literal, "1"),
+            (symbol, "."),
+            (literal, "2"),
+        ],
+    );
+    expect(
+        "t. /*a*/1.2,3.4",
+        &[
+            (word, "t"),
+            (symbol, "."),
+            (whitespace, " "),
+            (comment, "/*a*/"),
+            (literal, "1"),
+            (symbol, "."),
+            (literal, "2"),
+            (symbol, ","),
+            (literal, "3.4"),
+        ],
+    );
+    expect(
+        "t. 1.2",
+        &[
+            (word, "t"),
+            (symbol, "."),
+            (whitespace, " "),
+            (literal, "1"),
+            (symbol, "."),
+            (literal, "2"),
+        ],
+    );
+    expect(
+        "t./*a*/1.2",
+        &[
+            (word, "t"),
+            (symbol, "."),
+            (comment, "/*a*/"),
+            (literal, "1"),
+            (symbol, "."),
+            (literal, "2"),
+        ],
+    );
+    expect(
+        "tuple.0+1.2",
+        &[
+            (word, "tuple"),
+            (symbol, "."),
+            (literal, "0"),
+            (symbol, "+"),
+            (literal, "1.2"),
+        ],
+    );
+    expect("0.5", &[(literal, "0.5")]);
+}
+
+#[test]
+fn radixLiteralsKeepTheirDigitsWithoutConsumingTheNextMember() {
+    for value in [
+        "0b0",
+        "0b101_011",
+        "0o0",
+        "0o755",
+        "0o7_6_5",
+        "0x0",
+        "0xF",
+        "0xabc_DEF",
+        "0x1p4",
+        "0x1P-2",
+        "0xA.BCp+2",
+        "0x1.0_3P1_0",
+        "0x0.99eP5",
+    ] {
+        expect(value, &[(literal, value)]);
+    }
+    for (value, field) in [
+        ("0x1", "description"),
+        ("0xfeed", "prefix"),
+        ("0x1", "Foo"),
+        ("0x1", "p2"),
+        ("0x1", "aπ"),
+        ("0b1", "count"),
+        ("0o6", "bytes"),
+    ] {
+        expect(
+            &format!("{value}.{field}"),
+            &[(literal, value), (symbol, "."), (word, field)],
+        );
+    }
+    expect(
+        "0xA...0xB",
+        &[(literal, "0xA"), (symbol, "..."), (literal, "0xB")],
+    );
+    expect(
+        "0b101.0",
+        &[(literal, "0b101"), (symbol, "."), (literal, "0")],
+    );
+    expect(
+        "0o755.1",
+        &[(literal, "0o755"), (symbol, "."), (literal, "1")],
+    );
+    expect("0x1.2", &[(literal, "0x1"), (symbol, "."), (literal, "2")]);
+    expect("0xF.Ep", &[(literal, "0xF"), (symbol, "."), (word, "Ep")]);
+    for suffix in ["b", "o", "x", "b2", "o8", "xG", "x_1", "b_0", "o_1"] {
+        expect(&format!("0{suffix}"), &[(literal, "0"), (word, suffix)]);
+    }
+    expect("0b102", &[(literal, "0b10"), (literal, "2")]);
+    expect("0o78", &[(literal, "0o7"), (literal, "8")]);
+    expect(
+        "0x.1p3",
+        &[
+            (literal, "0"),
+            (word, "x"),
+            (symbol, "."),
+            (literal, "1"),
+            (word, "p3"),
+        ],
+    );
+    expect("0xABz", &[(literal, "0xAB"), (word, "z")]);
+}
+
+#[test]
+fn availabilityVersionsSeparateComponentsOnlyWithinTheArguments() {
+    for name in [
+        "available",
+        "backDeployed",
+        "_spi_available",
+        "_backDeploy",
+        "_originallyDefinedIn",
+    ] {
+        expect(
+            &format!("@{name}(iOS 13.2.1) 3.5"),
+            &[
+                (symbol, "@"),
+                (word, name),
+                (symbol, "("),
+                (word, "iOS"),
+                (whitespace, " "),
+                (literal, "13"),
+                (symbol, "."),
+                (literal, "2"),
+                (symbol, "."),
+                (literal, "1"),
+                (symbol, ")"),
+                (whitespace, " "),
+                (literal, "3.5"),
+            ],
+        );
+    }
+    for directive in ["#available", "#unavailable"] {
+        expect(
+            &format!("{directive} /*gap*/ (iOS 14.0, tvOS 15.1) 1.2"),
+            &[
+                (symbol, directive),
+                (whitespace, " "),
+                (comment, "/*gap*/"),
+                (whitespace, " "),
+                (symbol, "("),
+                (word, "iOS"),
+                (whitespace, " "),
+                (literal, "14"),
+                (symbol, "."),
+                (literal, "0"),
+                (symbol, ","),
+                (whitespace, " "),
+                (word, "tvOS"),
+                (whitespace, " "),
+                (literal, "15"),
+                (symbol, "."),
+                (literal, "1"),
+                (symbol, ")"),
+                (whitespace, " "),
+                (literal, "1.2"),
+            ],
+        );
+    }
+    expect(
+        "@available(macOS, introduced: 10.12, message: \"3.4)\", deprecated: 12.0)",
+        &[
+            (symbol, "@"),
+            (word, "available"),
+            (symbol, "("),
+            (word, "macOS"),
+            (symbol, ","),
+            (whitespace, " "),
+            (word, "introduced"),
+            (symbol, ":"),
+            (whitespace, " "),
+            (literal, "10"),
+            (symbol, "."),
+            (literal, "12"),
+            (symbol, ","),
+            (whitespace, " "),
+            (word, "message"),
+            (symbol, ":"),
+            (whitespace, " "),
+            (literal, "\"3.4)\""),
+            (symbol, ","),
+            (whitespace, " "),
+            (word, "deprecated"),
+            (symbol, ":"),
+            (whitespace, " "),
+            (literal, "12"),
+            (symbol, "."),
+            (literal, "0"),
+            (symbol, ")"),
+        ],
+    );
+    expect(
+        "available(1.2)",
+        &[
+            (word, "available"),
+            (symbol, "("),
+            (literal, "1.2"),
+            (symbol, ")"),
+        ],
+    );
+    expect(
+        "@Outer.available(1.2)",
+        &[
+            (symbol, "@"),
+            (word, "Outer"),
+            (symbol, "."),
+            (word, "available"),
+            (symbol, "("),
+            (literal, "1.2"),
+            (symbol, ")"),
+        ],
+    );
+    expect(
+        "#if swift(>=5.9)",
+        &[
+            (symbol, "#if"),
+            (whitespace, " "),
+            (word, "swift"),
+            (symbol, "("),
+            (symbol, ">="),
+            (literal, "5.9"),
+            (symbol, ")"),
+        ],
+    );
+    expect(
+        "@available x(1.2)",
+        &[
+            (symbol, "@"),
+            (word, "available"),
+            (whitespace, " "),
+            (word, "x"),
+            (symbol, "("),
+            (literal, "1.2"),
+            (symbol, ")"),
+        ],
+    );
+    for end in ["(", ")", "{", "}", ";"] {
+        expect(
+            &format!("#available(iOS 14.0{end}1.2"),
+            &[
+                (symbol, "#available"),
+                (symbol, "("),
+                (word, "iOS"),
+                (whitespace, " "),
+                (literal, "14"),
+                (symbol, "."),
+                (literal, "0"),
+                (symbol, end),
+                (literal, "1.2"),
+            ],
+        );
+    }
+}
+
+#[test]
+fn specializationVersionListsStartOnlyAtTheTopLevelAvailabilityLabel() {
+    for (source, expected) in [
+        (
+            "@_specialize(availability: macOS 10.12, *; where T == Int) f(1.2)",
+            vec!["10", "12", "1.2"],
+        ),
+        (
+            "@_specialize(target: g(param:), availability: iOS 13.2, macOS 10.15, *; where T == Int)",
+            vec!["13", "2", "10", "15"],
+        ),
+        (
+            "@_specialize(availability: iOS 16.2, *; availability: macOS 14.3, *; where T == String)",
+            vec!["16", "2", "14", "3"],
+        ),
+        (
+            "@_specialize(availability: iOS 14.0; where T == Int) func f() { let x = 2.5 }",
+            vec!["14", "0", "2.5"],
+        ),
+        (
+            "@_specialize(target: f(availability:), where T == Int) g(availability: 4.5)",
+            vec!["4.5"],
+        ),
+        ("@_specialize(availability 4.5)", vec!["4.5"]),
+        ("@_specialize(availability iOS 4.5)", vec!["4.5"]),
+        (
+            "@_specialize(target: availability(_:), availability: iOS 14.2, *; where T == Int)",
+            vec!["14", "2"],
+        ),
+        (
+            "@_specialize(target: availability, availability: iOS 14.2, *)",
+            vec!["14", "2"],
+        ),
+        (
+            "@_specialize(spi: availability, availability: macOS 13.4, *; where T == Capable)",
+            vec!["13", "4"],
+        ),
+        (
+            "@_specialize(target: availability(availability: 4.5), availability: iOS 14.2, *)",
+            vec!["4.5", "14", "2"],
+        ),
+        (
+            "@_specialize(availability) f(availability: 4.5)",
+            vec!["4.5"],
+        ),
+        (
+            "@_specialize(target: f(availability: 4.5), availability: iOS 14.2, *)",
+            vec!["4.5", "14", "2"],
+        ),
+        (
+            "@_specialize(availability: iOS 14.2; nested: 4.5)",
+            vec!["14", "2", "4.5"],
+        ),
+        (
+            "@_specialize(availability: macOS 10.5) + 1.6",
+            vec!["10", "5", "1.6"],
+        ),
+        (
+            "@_specialize(availability: macOS 10.5 { 1.6",
+            vec!["10", "5", "1.6"],
+        ),
+        (
+            "@_specialize(availability: macOS 10.5 } 1.6",
+            vec!["10", "5", "1.6"],
+        ),
+        (
+            "@_specialize(availability: macOS 10.5 ( 1.6",
+            vec!["10", "5", "1.6"],
+        ),
+        ("@_specialize(target: f { availability: 1.2", vec!["1.2"]),
+        ("@_specialize(target: f } availability: 1.2", vec!["1.2"]),
+        (
+            "@_specialize(target: f(x { ) availability: 1.2",
+            vec!["1.2"],
+        ),
+        (
+            "@_specialize(target: f(x } ) availability: 1.2",
+            vec!["1.2"],
+        ),
+        ("@MyAttribute(availability: 1.2)", vec!["1.2"]),
+        ("_specialize(availability: 1.2)", vec!["1.2"]),
+        (
+            "@_specialize(where T == Int) @available(iOS 14.0, *)",
+            vec!["14", "0"],
+        ),
+        ("@_specialize(where T == Int) t.0.1", vec!["0", "1"]),
+        ("@_specialize() [availability: 1.2]", vec!["1.2"]),
+        (
+            "@_specialize(availability) [availability: 1.2]",
+            vec!["1.2"],
+        ),
+        ("@_specialize() f(availability: 1.2)", vec!["1.2"]),
+    ] {
+        let tokens = Lexer.tokens(source).unwrap();
+        let numbers: Vec<_> = tokens
+            .iter()
+            .filter(|token| token.kind == literal)
+            .map(|token| token.span.text(source).unwrap())
+            .collect();
+        assert_eq!(numbers, expected, "{source}");
+    }
+}
+
+#[test]
+fn nestedSpecializationTargetsCannotEndTheOuterArgumentList() {
+    for count in [1, 2, 3, 16, 128, 4096] {
+        let target = format!("{}label:{}", "(".repeat(count), ")".repeat(count));
+        let source = format!(
+            "@_specialize(target: f{target}, availability: iOS 14.2, *; where T == Int) 3.5"
+        );
+        let tokens = Lexer.tokens(&source).unwrap();
+        let numbers: Vec<_> = tokens
+            .iter()
+            .filter(|token| token.kind == literal)
+            .map(|token| token.span.text(&source).unwrap())
+            .collect();
+        assert_eq!(numbers, ["14", "2", "3.5"]);
+    }
+}
+
+#[test]
+fn compilerChecksRetainTheFirstDecimalOfAVersionArgument() {
+    for label in ["_version", "_underlyingVersion", "version"] {
+        let source = format!("#if canImport(Module, {label}: 5.9.1)\n#endif");
+        let tokens = Lexer.tokens(&source).unwrap();
+        let components: Vec<_> = tokens
+            .iter()
+            .filter(|token| token.kind == literal || token.span.text(&source) == Some("."))
+            .map(|token| token.span.text(&source).unwrap())
+            .collect();
+        assert_eq!(components, ["5.9", ".", "1"], "{source}");
+    }
+}

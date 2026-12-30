@@ -654,3 +654,80 @@ fn configurationFailuresFlushOnceAndNeverWriteASelection() {
         }
     }
 }
+
+#[test]
+fn aCompleteTokenDoesNotAuthorizeUnsupportedDeclarationEdits() {
+    for fragment in [
+        "let π=$0",
+        "let $amount=1",
+        "var projected$value=3",
+        "import π$0",
+        "let tuple=values.0.1",
+        "let scale=1.2e-7",
+        "let x=0b101",
+        "let x=0o75",
+        "let x=0xFF",
+        "let x=0xF.1p2",
+        "let x=#file",
+        "#if_ DEBUG\n#endif",
+        "#if$flag\n#endif",
+        "#ifπ\n#endif",
+    ] {
+        let source = format!("let prior=1\n{fragment}");
+        let files = Files::new(&[("A", &source), ("B", "let v=31")], None);
+        for mode in ["check", "fix"] {
+            let (code, errors) = files.run(&[mode, "A"]);
+            assert_eq!(code, 2, "{fragment}");
+            assert!(errors.starts_with("A:2:"), "{errors}");
+            assert_eq!(files.contents("A"), source);
+            assert_eq!(files.calls(), ["read A"]);
+        }
+        assert_eq!(files.run(&["fix", "B"]), (0, String::new()));
+        assert_eq!(files.contents("B"), "let v = 31");
+    }
+}
+
+#[test]
+fn selectedLineEditsPreserveCompoundExpressionsAndRejectAnUnfinishedSuffix() {
+    for (source, expected) in [
+        (
+            "let value = values.map { $0.0.1 + 1.2e-3 }\r\n",
+            "let value = values.map { $0.0.1 + 1.2e-3 }\n",
+        ),
+        (
+            "let color = #colorLiteral(red: 0.1, green: 0.2, blue: 0.3, alpha: 1)\r",
+            "let color = #colorLiteral(red: 0.1, green: 0.2, blue: 0.3, alpha: 1)\n",
+        ),
+        (
+            "#if DEBUG\r\nlet π = 0x1.fp3\r\n#else\r\nlet π = 0b100\r\n#endif",
+            "#if DEBUG\nlet π = 0x1.fp3\n#else\nlet π = 0b100\n#endif",
+        ),
+    ] {
+        let broken = format!("{source}/*");
+        let files = Files::new(&[("A", source), ("B", &broken)], None);
+        assert_eq!(
+            files.run(&["fix", "--rule", "format/linebreaks", "A"]),
+            (0, String::new())
+        );
+        assert_eq!(files.contents("A"), expected);
+        assert_eq!(
+            files.calls(),
+            ["read A", &format!("write A {source} -> {expected}")]
+        );
+        for path in ["B", "A", "B"] {
+            let (status, errors) = files.run(&["fix", "--rule", "format/linebreaks", path]);
+            assert_eq!(status, if path == "B" { 2 } else { 0 });
+            if path == "B" {
+                assert!(errors.ends_with(&format!(
+                    "Unterminated block comment at byte {}\n",
+                    source.len()
+                )));
+            } else {
+                assert_eq!(errors, "");
+            }
+            assert_eq!(files.calls(), [format!("read {path}")]);
+            assert_eq!(files.contents("A"), expected);
+            assert_eq!(files.contents("B"), broken);
+        }
+    }
+}

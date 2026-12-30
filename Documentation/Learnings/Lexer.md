@@ -47,3 +47,39 @@
 - Trap. Discarding a failed token stream loses the length of the accepted prefix.
 - Evidence. An unclosed comment after a line comment with an emoji and CRLF starts at byte eight.
 - Rule. Keep the start of the fragment before scanning it. Return that byte index on failure.
+
+## Tuple indices and decimals
+
+- Trap. Joining every pair of numbers around a period merges tuple indices.
+- Evidence. SwiftParser keeps two indices in `value.0.1` and reads one literal after the range in `1...2.5`.
+- Rule. Track the previous significant token. A member period prevents a decimal fraction. A range operator does not.
+
+## Hexadecimal fractions
+
+- Trap. The first letters of a member name can be hexadecimal digits.
+- Evidence. SwiftParser reads a member in `0x1.description` and a single number in `0x1.dp2`.
+- Rule. Require a complete binary exponent before taking the hexadecimal fraction.
+
+## Pound macros and dollar names
+
+- Trap. Punctuation can form part of a name in one context and a separate token in another.
+- Evidence. SwiftParser groups `$0` and `#if`. It separates the pound sign from `file` in `#file`.
+- Rule. Use name continuation rules for dollar words. Reserve the complete directive keywords before reading a macro name.
+
+## Version arguments
+
+- Trap. A decimal fraction and a platform version can look alike.
+- Evidence. SwiftParser separates both components of `iOS 14.0` in an availability check and keeps `14.0` together in an expression.
+- Rule. Track availability arguments separately. Reset that context before reading the next expression.
+
+## Specialization targets
+
+- Trap. A target name in a specialization attribute can contain its own argument labels.
+- Evidence. SwiftParser separates `14.0` after the target `f(_:)` and keeps a later value of `1.2` whole.
+- Rule. Count inner parentheses. Only a top-level availability label starts a version list.
+
+## Argument names and labels
+
+- Trap. A name can match an argument label without starting that argument.
+- Evidence. SwiftParser separates the version after both `target: availability` and `target: availability(_:)`. The scanner used to lose the second label.
+- Rule. Require the colon before entering a version list. Otherwise process the next token in the existing argument list.

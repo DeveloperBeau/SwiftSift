@@ -1,4 +1,5 @@
-use crate::{Characters, Strings};
+use crate::NumberContext::NumberContext;
+use crate::{Characters, Spellings, Strings};
 use Entities::{Span, SyntaxFailure, Token, TokenKind};
 
 /// A lossless scanner for Swift source.
@@ -15,10 +16,16 @@ impl Lexer {
         let mut tokens = Vec::new();
         let mut offset = 0;
         let mut isAttached = false;
+        let mut numbers = NumberContext::expression;
         while offset < source.len() {
             let isFirst = offset == 0 || offset == 3 && source.starts_with('\u{feff}');
-            let (kind, width) = fragment(&source[offset..], isAttached, isFirst)
-                .map_err(|reason| SyntaxFailure::at(reason, offset))?;
+            let (kind, width) = fragment(
+                &source[offset..],
+                isAttached,
+                isFirst,
+                numbers.allowsFraction(),
+            )
+            .map_err(|reason| SyntaxFailure::at(reason, offset))?;
             let end = offset + width;
             let span = Span::new(source, offset, end).ok_or_else(|| SyntaxFailure {
                 reason: "Invalid token boundary".into(),
@@ -26,6 +33,9 @@ impl Lexer {
             })?;
             tokens.push(Token { kind, span });
             let spelling = &source[offset..end];
+            if !matches!(kind, TokenKind::whitespace | TokenKind::comment) {
+                numbers = numbers.after(spelling);
+            }
             isAttached = match kind {
                 TokenKind::comment => false,
                 // Swift checks the last byte, even inside a run of whitespace.
@@ -46,6 +56,7 @@ fn fragment(
     text: &str,
     isAttached: bool,
     isFirst: bool,
+    allowsFraction: bool,
 ) -> Result<(TokenKind, usize), &'static str> {
     use Entities::TokenKind::*;
     let first = text.chars().next().unwrap();
@@ -73,7 +84,7 @@ fn fragment(
             return Err("Unsupported regex delimiter");
         }
         if hashes == 1 && text[1..].starts_with(Characters::isHead) {
-            return Ok((symbol, 1 + run(&text[1..], Characters::isContinuation)));
+            return Ok((symbol, Spellings::poundWidth(text)));
         }
         return Ok((unknown, hashes));
     }
@@ -83,14 +94,13 @@ fn fragment(
     if Characters::isSpace(first) {
         return Ok((whitespace, run(text, Characters::isSpace)));
     }
-    if Characters::isHead(first) {
+    if Characters::isHead(first)
+        || first == '$' && text[1..].starts_with(Characters::isContinuation)
+    {
         return Ok((word, run(text, Characters::isContinuation)));
     }
     if first.is_ascii_digit() {
-        return Ok((
-            literal,
-            run(text, |value| value.is_ascii_digit() || value == '_'),
-        ));
+        return Ok((literal, Spellings::numberWidth(text, allowsFraction)));
     }
     // Swift reserves attached question and exclamation marks for postfix use.
     if isAttached && matches!(first, '!' | '?') {

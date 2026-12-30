@@ -143,3 +143,59 @@ fn generatedScriptHeadersCannotAffectTheNextLine() {
         }
     }
 }
+
+#[test]
+fn generatedNumbersAndNamesKeepExactUTF8RangesAcrossComments() {
+    for size in (1..=64).chain([1024, 65_536]) {
+        let digits = "3".repeat(size);
+        let fraction = format!("1.{digits}E-0");
+        let name = format!("$π{digits}");
+        let member = format!("t.{digits}.0");
+        let source = format!("#log({name}, {fraction})/*💡*/{member}");
+        let tokens = Lexer.tokens(&source).unwrap();
+        let expected = [
+            "#", "log", "(", &name, ",", " ", &fraction, ")", "/*💡*/", "t", ".", &digits, ".", "0",
+        ];
+        assert_eq!(tokens.len(), expected.len());
+        let mut start = 0;
+        for (token, spelling) in tokens.iter().zip(expected) {
+            assert_eq!(token.span.start(), start);
+            start += spelling.len();
+            assert_eq!(token.span.end(), start);
+            assert_eq!(token.span.text(&source), Some(spelling));
+        }
+        let failure = Lexer.scan(&format!("{source}/*"));
+        assert_eq!(
+            failure.err().map(|f| (f.offset, f.reason)),
+            Some((start, format!("Unterminated block comment at byte {start}")))
+        );
+        assert_eq!(Lexer.tokens(&fraction).unwrap().len(), 1);
+    }
+}
+
+#[test]
+fn generatedRadixAndExponentSpellingsPreserveDelimitersAndSuffixes() {
+    for count in 1..=64 {
+        for (digits, prefix, marker) in [("F_1", "0x", "p"), ("5_3", "", "E")] {
+            let run = digits.repeat(count);
+            let spelling = format!("{prefix}3.{run}{marker}+{count}");
+            let source = format!("{spelling}...$0");
+            let tokens = Lexer.tokens(&source).unwrap();
+            assert_eq!(tokens.len(), 3);
+            assert_eq!(tokens[0].kind, TokenKind::literal);
+            assert_eq!(tokens[0].span.text(&source), Some(spelling.as_str()));
+            assert_eq!(tokens[1].span.text(&source), Some("..."));
+            assert_eq!(tokens[2].span.text(&source), Some("$0"));
+            let broken = format!("{prefix}3.{run}{marker}+#file");
+            let tokens = Lexer.scan(&broken).unwrap();
+            assert_eq!(
+                tokens.last().and_then(|t| t.span.text(&broken)),
+                Some("file")
+            );
+            assert_eq!(
+                tokens[0].span.end(),
+                if prefix.is_empty() { 2 + run.len() } else { 3 }
+            );
+        }
+    }
+}
