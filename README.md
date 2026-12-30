@@ -9,6 +9,27 @@ sift check Sources Tests   # Report formatting differences and lint findings wit
 sift fix Sources Tests     # Apply safe fixes and formatting, then report remaining findings
 ```
 
+## Rust engine
+
+SwiftSift will ship as a standalone Rust executable with a reusable Rust library. We plan to build our own lossless Swift lexer and parser, with no required Tree-sitter or Swift toolchain dependency. Each new dependency should solve a documented problem and justify its build cost and maintenance burden.
+
+## Choose when to run SwiftSift
+
+Installing the CLI will leave projects and Git hooks untouched. Each integration is optional and will use the same engine and configuration.
+
+| When | Integration | Scope |
+| --- | --- | --- |
+| On demand | CLI or SwiftPM command plugin | Selected files or targets |
+| During a build | SwiftPM build tool plugin or Xcode Run Script phase | Participating targets |
+| Once per workspace build | Shared Xcode scheme with an aggregate target | Explicit source roots across projects |
+| Before committing | Git pre-commit hook | Staged Swift content |
+| Before pushing | Git pre-push hook | Swift files in outgoing revisions |
+| In CI | Standalone CLI | Selected paths or the whole repository |
+
+Checks will be read-only. Developers can choose whether findings warn or block a build or Git operation. Only an explicit fix command will edit source files.
+
+See the [engine and integration plan](docs/design.md) for implementation stages and safety checks.
+
 ## How rules stay in sync
 
 When a formatter wraps a long line, the linter should agree with the result. SwiftSift will give each style decision one owner. For example, the line-width rule will ask the formatter where it can break a line. A long URL inside a string literal can still produce a diagnostic, but the fixer must leave the literal intact.
@@ -17,7 +38,7 @@ Both commands will use the same Swift syntax tree, configuration and edit planne
 
 ## First milestone
 
-- Build a Swift package with a command-line executable and a reusable library.
+- Build the Rust library and CLI with a lossless lexer and initial parser for imports and simple declarations.
 - Start with spacing around assignments and a check for duplicate imports.
 - Test both commands on the same fixtures, including comments, strings and conditional compilation.
 - Require a second fix run to produce zero edits. Check mode must report every pending edit without changing files.
