@@ -76,3 +76,44 @@ fn statementRolesPreserveTheExactSourceRanges() {
         ]
     );
 }
+
+#[test]
+fn inspectionAndRevisionKeepDifferentCoordinateSpaces() {
+    use Entities::{Analysis, Inspection, Revision, TokenKind};
+    let before = "x=1";
+    let after = "x = 1";
+    let inspected = Inspection {
+        tokens: vec![Token {
+            kind: TokenKind::literal,
+            span: Span::new(before, 2, 3).unwrap(),
+        }],
+        statements: vec![],
+        analysis: Analysis {
+            findings: vec![],
+            edits: vec![],
+        },
+    };
+    let revised = Revision {
+        source: after.into(),
+        findings: vec![Finding {
+            span: Span::new(after, 4, 5).unwrap(),
+            ruleID: "example".into(),
+            message: "literal".into(),
+        }],
+    };
+    assert_eq!(inspected.tokens[0].span.text(before), Some("1"));
+    assert_eq!(revised.findings[0].span.text(&revised.source), Some("1"));
+    assert!(revised.findings[0].span.text(before).is_none());
+}
+
+#[test]
+fn plainWhitespaceContainsExactlyFourByteValues() {
+    for byte in 0..=u8::MAX {
+        let expected = [9, 10, 13, 32].contains(&byte);
+        assert_eq!(
+            Entities::TokenKind::isPlainWhitespace(byte),
+            expected,
+            "byte {byte}"
+        );
+    }
+}

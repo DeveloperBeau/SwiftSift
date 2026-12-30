@@ -53,9 +53,7 @@ impl Parser {
 
 fn isTrivia(kind: TokenKind, text: &str, prefix: &str) -> bool {
     if kind == TokenKind::whitespace {
-        return text
-            .bytes()
-            .all(|byte| matches!(byte, b' ' | b'\t' | b'\n' | b'\r'));
+        return text.bytes().all(TokenKind::isPlainWhitespace);
     }
     (text.starts_with("//") || text.starts_with("#!") && prefix.is_empty())
         && !text.contains(['\r', '\n'])

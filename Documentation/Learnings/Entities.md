@@ -23,3 +23,15 @@
 - Trap. A verifier and a producer can disagree about the allowed replacement.
 - Evidence. The separator test fixes both the rule ID and the canonical spelling at their shared boundary.
 - Rule. Keep both values with the separator and compare them with literal expectations in tests.
+
+## Revised ranges
+
+- Trap. Coordinates in two revisions look alike.
+- Evidence. The same literal starts at byte two in an input and byte four after spacing changes.
+- Rule. Return the final text and final findings together.
+
+## Whitespace boundaries
+
+- Trap. A scanner can group more whitespace than a statement accepts.
+- Evidence. The parser rejects a vertical tab and a form feed even when classified as whitespace.
+- Rule. Share the set of plain whitespace bytes between the parser and edit verification.

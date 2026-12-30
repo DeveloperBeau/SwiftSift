@@ -5,10 +5,14 @@ mod Analyses;
 mod Changes;
 #[path = "Finding.rs"]
 mod Diagnostics;
+#[path = "Inspection.rs"]
+mod Inspections;
 #[path = "TokenKind.rs"]
 mod Kinds;
 #[path = "Span.rs"]
 mod Locations;
+#[path = "Revision.rs"]
+mod Revisions;
 #[path = "AssignmentSeparator.rs"]
 mod Separators;
 #[path = "Statement.rs"]
@@ -19,8 +23,10 @@ mod Tokens;
 pub use crate::Analyses::Analysis;
 pub use crate::Changes::Edit;
 pub use crate::Diagnostics::Finding;
+pub use crate::Inspections::Inspection;
 pub use crate::Kinds::TokenKind;
 pub use crate::Locations::Span;
+pub use crate::Revisions::Revision;
 pub use crate::Separators::AssignmentSeparator;
 pub use crate::Statements::Statement;
 pub use crate::Tokens::Token;

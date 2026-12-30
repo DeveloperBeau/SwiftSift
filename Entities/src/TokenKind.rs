@@ -14,3 +14,10 @@ pub enum TokenKind {
     /// Unclassified text retained for lossless reconstruction.
     unknown,
 }
+
+impl TokenKind {
+    /// Reports whether a byte is a space, horizontal tab, carriage return or line feed.
+    pub fn isPlainWhitespace(byte: u8) -> bool {
+        matches!(byte, b' ' | b'\t' | b'\n' | b'\r')
+    }
+}

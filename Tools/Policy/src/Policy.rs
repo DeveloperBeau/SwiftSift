@@ -1,7 +1,7 @@
 use crate::Architecture;
 use crate::Naming;
 
-pub(crate) const Modules: [Architecture::Module; 7] = [
+pub(crate) const Modules: [Architecture::Module; 8] = [
     Architecture::Module {
         name: "Policy",
         folder: "Tools/Policy",
@@ -41,6 +41,12 @@ pub(crate) const Modules: [Architecture::Module; 7] = [
     Architecture::Module {
         name: "Rules",
         folder: "Rules",
+        ring: Architecture::Ring::domain,
+        implements: &[],
+    },
+    Architecture::Module {
+        name: "EditSafety",
+        folder: "EditSafety",
         ring: Architecture::Ring::domain,
         implements: &[],
     },

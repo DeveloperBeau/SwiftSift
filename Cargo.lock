@@ -10,6 +10,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "EditSafety"
+version = "0.1.0"
+dependencies = [
+ "Entities",
+]
+
+[[package]]
 name = "Entities"
 version = "0.1.0"
 
