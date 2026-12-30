@@ -9,7 +9,7 @@ Entities is a Rust library with no dependencies. It contains the source values t
 
 Spans store offsets only. Text lookup checks the supplied buffer again. A different buffer can have valid offsets and different text. Keep the original revision alongside these values.
 
-An AssignmentSeparator contains one assignment sign. The gaps on either side are both empty or both contain only spaces and horizontal tabs. A Statement identifies the separator of a simple binding or the name in a plain import. A boundary carries no span and separates unconditional regions. The statement flow test preserves these roles across an accented name.
+An AssignmentSeparator contains one assignment sign. It defines the assignment rule ID and the only allowed replacement text. The gaps on either side are both empty or both contain only spaces and horizontal tabs. A Statement identifies the separator of a simple binding or the name in a plain import. A boundary carries no span and separates unconditional regions. The statement flow test preserves these roles across an accented name.
 
 Entities/tests/Behavior.rs checks invalid offsets, empty inputs and Unicode. Generated cases compare every byte pair against an independent list of scalar widths.
 

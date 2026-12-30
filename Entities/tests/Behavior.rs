@@ -105,3 +105,15 @@ fn separatorsRequireExactlyOneSignAndHorizontalGapsOnBothSides() {
     let foreign = Entities::Span::new("x=2", 1, 2).unwrap();
     assert_eq!(AssignmentSeparator::new("é", foreign), None);
 }
+
+#[test]
+fn oneAssignmentOwnsTheRuleIDAndSpaceSpelling() {
+    use Entities::AssignmentSeparator;
+    assert_eq!(AssignmentSeparator::Canonical, " = ");
+    assert_eq!(AssignmentSeparator::RuleID, "assignmentSpacing");
+    let range = Entities::Span::new(" = ", 0, 3).unwrap();
+    let value = AssignmentSeparator::new(" = ", range).unwrap();
+    assert!(value.isCanonical(" = "));
+    assert!(!value.isCanonical("\t= "));
+    assert!(!value.isCanonical("="));
+}
