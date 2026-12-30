@@ -29,3 +29,15 @@
 - Trap. A crate can refer to itself without declaring a local module of the same name.
 - Evidence. The checker rejected Job::new() in Job as an undeclared dependency.
 - Rule. Accept the package name in source paths while rejecting manifest dependencies on itself.
+
+## Missing documentation entries
+
+- Trap. Every link on a page can resolve while a required entry is absent.
+- Evidence. An index with only the checker link passed link resolution and omitted the visitor. The index test detected the omission in both folders.
+- Rule. Compare the resolved targets of each index with the module register.
+
+## Acronyms outside the register
+
+- Trap. A word elsewhere on the page can hide a missing register entry.
+- Evidence. Moving ID to a later section left the page vocabulary unchanged. The register test rejected that page.
+- Rule. Compare only the register section with the spellings from Naming.

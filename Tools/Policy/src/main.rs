@@ -1,4 +1,5 @@
 mod Architecture;
+mod Documentation;
 mod Naming;
 mod Policy;
 
@@ -46,6 +47,7 @@ impl SourceReading for LocalFiles {
 
 fn inspect(source: &impl SourceReading, root: &Path) -> Result<(), String> {
     let mut files = Vec::new();
+    let mut paths = std::collections::BTreeSet::new();
     let mut directories = vec![root.to_owned()];
     while let Some(directory) = directories.pop() {
         for (path, kind) in source.entries(&directory)? {
@@ -64,18 +66,28 @@ fn inspect(source: &impl SourceReading, root: &Path) -> Result<(), String> {
             match kind {
                 Entry::link => return Err(format!("unsupported link {name}")),
                 Entry::directory => directories.push(path),
-                _ if name.ends_with(".rs") || path.ends_with("Cargo.toml") => {
-                    if !matches!(kind, Entry::file) {
-                        return Err(format!("unexpected file {name}"));
+                Entry::file => {
+                    if name.ends_with(".rs") || path.ends_with("Cargo.toml") {
+                        files.push((name.clone(), path));
                     }
-                    files.push((name, path));
+                    paths.insert(name);
+                }
+                Entry::other
+                    if name.ends_with(".rs")
+                        || path.ends_with("Cargo.toml")
+                        || name.ends_with(".md") =>
+                {
+                    return Err(format!("unexpected file {name}"));
                 }
                 _ => (),
             }
         }
     }
     files.sort();
-    Policy::auditWith(&files, &Policy::Modules, &|path| source.read(path))
+    Policy::auditWith(&files, &Policy::Modules, &|path| source.read(path))?;
+    Documentation::audit(&paths, &Policy::Modules.map(|module| module.name), |name| {
+        source.read(&root.join(name))
+    })
 }
 
 fn main() -> std::process::ExitCode {
@@ -99,8 +111,27 @@ mod tests {
         fn entries(&self, directory: &Path) -> Result<Vec<(PathBuf, Entry)>, String> {
             match directory.to_str().unwrap() {
                 "repo" => Ok(vec![
+                    (directory.join("README.md"), Entry::file),
+                    (
+                        directory.join("standards.md"),
+                        if self.0 == "pipeDoc" {
+                            Entry::other
+                        } else {
+                            Entry::file
+                        },
+                    ),
+                    (directory.join("Documentation"), Entry::directory),
                     (directory.join("Tools"), Entry::directory),
                     (directory.join(".git"), Entry::directory),
+                ]),
+                "repo/Documentation" => Ok(vec![
+                    (directory.join("Architecture"), Entry::directory),
+                    (directory.join("Learnings"), Entry::directory),
+                ]),
+                "repo/Documentation/Architecture" | "repo/Documentation/Learnings" => Ok(vec![
+                    (directory.join("README.md"), Entry::file),
+                    (directory.join("Policy.md"), Entry::file),
+                    (directory.join("RustSyntax.md"), Entry::file),
                 ]),
                 "repo/Tools" => Ok(vec![
                     (directory.join("Policy"), Entry::directory),
@@ -132,6 +163,16 @@ mod tests {
         }
         fn read(&self, path: &Path) -> Result<String, String> {
             match path.file_name().unwrap().to_str().unwrap() {
+                "README.md" if path == Path::new("repo/README.md") => match self.0 {
+                    "broken" => Ok("[guide](missing.md)".into()),
+                    "unreadable" => Err("cannot read guide".into()),
+                    _ => Ok("[guide](standards.md)".into()),
+                },
+                "README.md" => Ok("[policy](Policy.md) [visitor](RustSyntax.md)".into()),
+                "Policy.md" => Ok(
+                    "# Policy\n## Acronym register\nURL HTML HTTP JSON SDK API CLI UUID ID".into(),
+                ),
+                "RustSyntax.md" | "standards.md" => Ok(String::new()),
                 "Cargo.toml" if path.ends_with("RustSyntax/Cargo.toml") => {
                     Ok("[package]\nname = \"RustSyntax\"".into())
                 }
@@ -147,6 +188,9 @@ mod tests {
     fn discoveryReportsFailuresAndSkipsGeneratedFiles() {
         for (input, expected) in [
             ("fn main() {}", (0, "Policy passed")),
+            ("broken", (1, "README.md: invalid link missing.md")),
+            ("pipeDoc", (1, "unexpected file standards.md")),
+            ("unreadable", (1, "cannot read guide")),
             ("link", (1, "unsupported link Tools/Policy/src/main.rs")),
             ("pipe", (1, "unexpected file Tools/Policy/src/main.rs")),
             ("read", (1, "cannot read")),

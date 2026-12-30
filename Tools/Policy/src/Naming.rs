@@ -1,3 +1,8 @@
+/// The mixed spellings rejected at acronym boundaries.
+pub(crate) const MixedAcronyms: [&str; 9] = [
+    "Url", "Html", "Http", "Json", "Sdk", "Api", "Cli", "Uuid", "Id",
+];
+
 fn valid(name: &str, upper: bool) -> bool {
     if !name.starts_with(|c: char| {
         if upper {
@@ -20,9 +25,7 @@ fn valid(name: &str, upper: bool) -> bool {
     if !name.as_bytes().iter().any(|b| b.is_ascii_uppercase()) {
         return true;
     }
-    for acronym in [
-        "Url", "Html", "Http", "Json", "Sdk", "Api", "Cli", "Uuid", "Id",
-    ] {
+    for acronym in MixedAcronyms {
         for (offset, _) in name.match_indices(acronym) {
             if !name[offset + acronym.len()..].starts_with(|c: char| c.is_ascii_lowercase()) {
                 return false;
