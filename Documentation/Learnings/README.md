@@ -6,5 +6,6 @@
 - [Parser](Parser.md) covers assignment gaps, conditional order and complete source ranges.
 - [Rules](Rules.md) records assignment and import boundaries.
 - [EditSafety](EditSafety.md) records stale findings and verification traps.
+- [LocalFiles](LocalFiles.md) records stale sources and safe cleanup.
 - [Policy](Policy.md) records dependency, casing and documentation checks.
 - [RustSyntax](RustSyntax.md) covers the local Rust syntax visitor.
