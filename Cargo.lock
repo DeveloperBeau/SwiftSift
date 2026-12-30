@@ -28,6 +28,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "LocalFiles"
+version = "0.1.0"
+dependencies = [
+ "Domain",
+]
+
+[[package]]
 name = "Parser"
 version = "0.1.0"
 dependencies = [

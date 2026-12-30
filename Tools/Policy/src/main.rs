@@ -113,13 +113,14 @@ mod tests {
     use super::*;
 
     // This independent fixture lists the expected public product modules.
-    const Products: [&str; 6] = [
+    const Products: [&str; 7] = [
         "Entities",
         "Domain",
         "Lexer",
         "Parser",
         "Rules",
         "EditSafety",
+        "LocalFiles",
     ];
 
     struct Fixture<'a>(&'a str);
