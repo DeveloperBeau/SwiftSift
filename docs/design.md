@@ -10,6 +10,14 @@ Start with imports and simple declarations. Grow the grammar to cover expression
 
 Use the Swift compiler in development tests to compare parse acceptance before and after fixes. Include valid and malformed examples across supported Swift versions. A successful parse alone cannot prove semantic equivalence. Rules that need type information must stay disabled until they have a reliable source of it.
 
+### Follow upstream Swift
+
+Use the [Swift language reference](https://github.com/swiftlang/swift-book/tree/main/TSPL.docc/ReferenceManual) for grammar and the matching released [SwiftParser](https://github.com/swiftlang/swift-syntax/tree/main/Sources/SwiftParser) for implementation details. Use [SwiftParser tests](https://github.com/swiftlang/swift-syntax/tree/main/Tests/SwiftParserTest) and [compiler parsing tests](https://github.com/swiftlang/swift/tree/main/test/Parse) to identify edge cases. Keep these references in development tooling so users can run SwiftSift without installing Swift.
+
+For each supported release, record the toolchain version, language mode, feature flags and upstream revisions. Compare token boundaries, syntax structure and error recovery against that version of SwiftParser. Compare acceptance against the matching compiler in parse-only mode. Reduce discrepancies to regression fixtures with upstream links. If the references disagree, document the difference and withhold affected fixes until it is understood.
+
+On each Swift release, review parser and test changes since the last pinned revision and run the compatibility suite before claiming support. Track [Swift Evolution proposals](https://github.com/swiftlang/swift-evolution/tree/main/proposals) and upstream snapshots separately for early warning. Enable new syntax by default only when supported by the selected language mode and toolchain. Preserve applicable licenses and attribution for any imported fixtures.
+
 ## 2. Share one analysis pipeline
 
 Parse each source revision once. Run lint rules and formatting against the same tree. Track each candidate edit by rule and byte range. Reject conflicting edits, reparse changed text and verify that a second fix produces no changes before writing. Test that a duplicate import in a separate conditional branch survives and that spacing edits preserve operator meaning.
