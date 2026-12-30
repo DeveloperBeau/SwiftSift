@@ -1,0 +1,31 @@
+# Policy
+
+## Composition dependencies
+
+- Trap. Treating the outer ring as unrestricted permits dependencies within it.
+- Evidence. The matrix test failed on row 6, column 6 with an allowed composition pair.
+- Rule. Test every ordered pair, including distinct modules on the same ring.
+
+## Pattern matching
+
+- Trap. A token after let can be a constructor.
+- Evidence. The checker reported Some in its own pattern as a lower camel case violation.
+- Rule. Distinguish constructors from simple bindings. Keep both in the test set.
+
+## Nested comments
+
+- Trap. A forbidden import before an inner comment can stay hidden even with broken nesting.
+- Evidence. The original fixture left only valid code after the first closing delimiter.
+- Rule. Place the forbidden import between the inner and outer closing delimiters.
+
+## Raw C strings
+
+- Trap. A quoted character in a raw C string can hide the code between two literals.
+- Evidence. The regression test returned success for an undeclared Disk path between two raw C strings.
+- Rule. Recognize the raw C prefix before scanning for ordinary quotes.
+
+## Package names in paths
+
+- Trap. A crate can refer to itself without declaring a local module of the same name.
+- Evidence. The checker rejected Job::new() in Job as an undeclared dependency.
+- Rule. Accept the package name in source paths while rejecting manifest dependencies on itself.
