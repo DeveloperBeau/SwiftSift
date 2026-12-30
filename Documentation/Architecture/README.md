@@ -9,5 +9,6 @@
 - [LocalFiles](LocalFiles.md) is current. It covers guarded source reads and replacements.
 - [Check](Check.md) is current. It covers read-only checks.
 - [Fix](Fix.md) is current. It covers verified per-file publication.
+- [CLI](CLI.md) is current. It covers the sift command, statuses and diagnostics.
 - [Policy](Policy.md) is current. It covers Rust checks, documentation links and registers.
 - [RustSyntax](RustSyntax.md) is current. It covers the local Rust syntax visitor.

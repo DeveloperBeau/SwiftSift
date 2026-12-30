@@ -113,7 +113,7 @@ mod tests {
     use super::*;
 
     // This independent fixture lists the expected public product modules.
-    const Products: [&str; 9] = [
+    const Products: [&str; 10] = [
         "Entities",
         "Domain",
         "Lexer",
@@ -123,6 +123,7 @@ mod tests {
         "LocalFiles",
         "Check",
         "Fix",
+        "CLI",
     ];
 
     struct Fixture<'a>(&'a str);
@@ -257,6 +258,9 @@ mod tests {
                         .unwrap()
                         .to_str()
                         .unwrap();
+                    if name == "CLI" {
+                        return Ok("[package]\nname = \"CLI\"\nautobins = false\n[[bin]]\nname = \"sift\"\npath = \"src/main.rs\"".into());
+                    }
                     Ok(format!("[package]\nname = \"{name}\""))
                 }
                 "Cargo.toml" if path.ends_with("RustSyntax/Cargo.toml") => {

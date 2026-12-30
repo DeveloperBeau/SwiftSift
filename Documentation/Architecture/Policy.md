@@ -10,6 +10,10 @@ The Policy binary checks Rust dependency directions and declaration spelling wit
 
 The checker covers direct declarations and simple bindings. It does not expand macros, infer roles, resolve Rust names or validate every destructuring pattern. Review those cases separately. Trait implementations defer method and associated constant names to their trait declarations. Review module spelling, generic type parameter names and complex closure patterns manually. The checker records module names for import resolution. It checks simple local bindings with or without a type or initializer and the first simple parameter of a closure. Review subsequent closure parameters manually. Also review closures with attributes, static closures and closures with explicit lifetime binders. The checker enforces names for const generic parameters. Inspect path attributes separately because the checker does not resolve source files included from another package. Uppercase constructor patterns require manual review. The interface prefix heuristic exempts IDs and the IPv4 and IPv6 prefixes. Other ambiguous acronyms may be flagged. Review those findings manually. Use one explicit root per import. Keep test code free of undeclared dependencies. Cargo and Clippy still check compilation.
 
+## Command target
+
+Only the CLI composition package may declare an explicit binary. It disables automatic binary discovery with `autobins = false` in the package table. The single `[[bin]]` table has two lines in order. They set `name = "sift"` and `path = "src/main.rs"`. Blank lines and full-line comments are ignored. Tests vary the name, path, ring and package, repeat fields and try to hide dependencies in the table.
+
 ## Workspace
 
 The root Cargo.toml lists product folders as members and excludes both development tools. The checker requires four lines in order. They contain the workspace heading, resolver version 3, members and exclusions. Both lists follow registration order. The checker accepts LF and CRLF. Each tool still has an independent lockfile.
