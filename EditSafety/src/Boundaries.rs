@@ -134,7 +134,13 @@ fn preservesTokens(
         let after = next.span.text(output).expect("validated token");
         if before != after
             && !(rule == BoundaryRule::linebreaks
-                && matches!(token.kind, TokenKind::comment | TokenKind::literal)
+                && matches!(
+                    token.kind,
+                    TokenKind::comment
+                        | TokenKind::literal
+                        | TokenKind::stringSegment
+                        | TokenKind::stringLayout
+                )
                 && normalized(before).eq(after.bytes()))
         {
             return false;

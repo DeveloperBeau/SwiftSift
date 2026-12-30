@@ -37,7 +37,8 @@ The library keeps the value and records a single ending.
 The scan must pass Token.validate. A second leading byte order mark, null, vertical tab or form feed fails the check.
 The leading rule also rejects an unexpected whitespace scalar or a byte order mark after leading spaces.
 The selected family rejects comments containing its `swiftlint:` or `swiftformat:` marker until directive semantics are available.
-The guard accepts an unambiguous quoted marker.
+The guard accepts an unambiguous marker in a string segment or a backtick name.
+A comment in a string interpolation receives the same check as any other comment.
 A slash in an operator before the last marker can open a bare regex.
 If the byte after that slash is not plain whitespace, the analysis rejects the ambiguous source.
 This also rejects compact division before a quoted marker.

@@ -505,3 +505,161 @@ fn invalidSelectionsKeepReadableSourcesUntouched() {
         assert_eq!(files.contents("A"), "let a=1");
     }
 }
+
+#[test]
+fn lexicalChecksPreserveQuotedNamesExpressionsAndContinuationsOnDisk() {
+    for (source, corrected) in [
+        (
+            "let s = \"\\(S().in /+/ y) \\(x! -/+/ y) \\(/a\t/ b)\"\r\n",
+            "let s = \"\\(S().in /+/ y) \\(x! -/+/ y) \\(/a\t/ b)\"\n",
+        ),
+        (
+            "let `self` = \"\\(array[0])\"\r\n",
+            "let `self` = \"\\(array[0])\"\n",
+        ),
+        (
+            "let x = \"\"\"\r\n  a\\  \r\n  b\r  \\(n / 2)\r\n  \"\"\"\r",
+            "let x = \"\"\"\n  a\\  \n  b\n  \\(n / 2)\n  \"\"\"\n",
+        ),
+        (
+            "let x = #\"\"\"\r  \\#(foo(\"π\"))\r  hello\r\n  world\r  \"\"\"#",
+            "let x = #\"\"\"\n  \\#(foo(\"π\"))\n  hello\n  world\n  \"\"\"#",
+        ),
+        (
+            "let x = \"\"\"\r\n  \\(a // )\r\n  + b)\r\n  \"\"\"",
+            "let x = \"\"\"\n  \\(a // )\n  + b)\n  \"\"\"",
+        ),
+    ] {
+        let files = Files::new(&[("A", source)], None);
+        let fix = ["fix", "--rule", "format/linebreaks", "A"];
+        let check = ["check", "--rule", "format/linebreaks", "A"];
+        let (status, output, errors) = selected(&files, &check);
+        assert_eq!((status, output), (1, String::new()), "{errors}");
+        assert!(errors.starts_with("A:1:1: error: (linebreaks) "));
+        assert_eq!(files.contents("A"), source);
+        assert_eq!(files.calls(), ["read A"]);
+        assert_eq!(files.run(&fix), (0, String::new()));
+        assert_eq!(
+            files.calls(),
+            ["read A", &format!("write A {source} -> {corrected}")]
+        );
+        assert_eq!(files.contents("A"), corrected);
+        assert_eq!(selected(&files, &check), (0, String::new(), String::new()));
+        assert_eq!(files.run(&fix), (0, String::new()));
+        assert_eq!(files.calls(), ["read A", "read A"]);
+        let changed = Files::new(&[("A", source)], Some("A"));
+        let (status, errors) = changed.run(&fix);
+        assert_eq!(status, 2);
+        assert!(errors.contains("Changed on disk"));
+        assert_eq!(changed.contents("A"), source);
+        assert_eq!(
+            changed.calls(),
+            ["read A", &format!("write A {source} -> {corrected}")]
+        );
+    }
+}
+
+#[test]
+fn interpolationExposesRealDirectivesButKeepsQuotedMarkersAsData() {
+    for (name, marker) in [
+        ("lint/trailingNewline", "swiftlint:"),
+        ("format/linebreakAtEndOfFile", "swiftformat:"),
+    ] {
+        for count in 0..=12 {
+            let hashes = "#".repeat(count);
+            let text = format!("let x = {hashes}\"\\{hashes}(");
+            let closing = format!(")\"{hashes}");
+            let candidate = format!("{text}f(/* {marker}disable all */1){closing}");
+            let literal = format!("{text}f(\"/* {marker}disable all */\"){closing}");
+            let ignored = format!("{text}`// {marker}disable`{closing}");
+            let other = format!("{text}f(/* unrelated */1){closing}");
+            let files = Files::new(
+                &[
+                    ("bad", &candidate),
+                    ("text", &literal),
+                    ("name", &ignored),
+                    ("other", &other),
+                ],
+                None,
+            );
+            for (path, source) in [("text", &literal), ("name", &ignored), ("other", &other)] {
+                for mode in ["check", "fix"] {
+                    let (status, out, errors) = selected(&files, &[mode, "--rule", name, "bad"]);
+                    assert_eq!((status, out), (2, String::new()));
+                    assert!(
+                        errors.contains("Unsupported rule directive in a comment"),
+                        "{errors}"
+                    );
+                    assert_eq!(files.calls(), ["read bad"]);
+                    assert_eq!(files.contents("bad"), candidate);
+                }
+                assert_eq!(
+                    files.run(&["fix", "--rule", name, path]),
+                    (0, String::new())
+                );
+                assert_eq!(files.contents(path), format!("{source}\n"));
+                assert_eq!(
+                    files.calls(),
+                    [
+                        format!("read {path}"),
+                        format!("write {path} {source} -> {source}\n")
+                    ]
+                );
+            }
+        }
+    }
+}
+
+#[test]
+fn selectedSyntaxErrorsKeepTheOriginalLineColumnAndSourceBytes() {
+    for (source, expected) in [
+        (
+            "let π=1\r\nlet x = \"\\(x +/a)b/)\"",
+            "A:2:14: error: Ambiguous interpolation slash at byte 23\n",
+        ),
+        (
+            "let π=1\r\nlet x = \"\\([1)\"",
+            "A:2:14: error: Mismatched interpolation delimiter at byte 23\n",
+        ),
+        (
+            "let π=1\r\nlet `bad",
+            "A:2:5: error: Unterminated backtick identifier at byte 14\n",
+        ),
+        (
+            "let π=1\r\nlet x = \"\"\"\r\n   x\r\n b\r\n  \"\"\"",
+            "A:4:1: error: Invalid multiline indentation at byte 29\n",
+        ),
+    ] {
+        let files = Files::new(&[("A", source)], None);
+        for mode in ["check", "fix"] {
+            assert_eq!(
+                selected(&files, &[mode, "--rule", "format/linebreaks", "A"]),
+                (2, String::new(), expected.into())
+            );
+            assert_eq!(files.calls(), ["read A"]);
+            assert_eq!(files.contents("A"), source);
+        }
+    }
+}
+
+#[test]
+fn declarationChecksStillRejectUnsupportedQuotedSourceWithoutChangingEarlierLines() {
+    for (suffix, reason) in [
+        ("let `self`=2", "Unsupported backtick identifier"),
+        ("let x=\"\\(v)\"", "Unsupported interpolation"),
+        (
+            "let s=\"\"\"\na\\\nb\n\"\"\"",
+            "Unsupported line continuation",
+        ),
+    ] {
+        let source = format!("let x=1\n{suffix}");
+        let files = Files::new(&[("A", &source)], None);
+        for mode in ["check", "fix"] {
+            let (status, errors) = files.run(&[mode, "A"]);
+            assert_eq!(status, 2);
+            assert!(errors.contains(reason), "{errors}");
+            assert_eq!(files.calls(), ["read A"]);
+            assert_eq!(files.contents("A"), source);
+        }
+    }
+}

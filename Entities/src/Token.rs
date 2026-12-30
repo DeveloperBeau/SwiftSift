@@ -10,6 +10,20 @@ pub struct Token {
 }
 
 impl Token {
+    /// Whether an operator in this revision could introduce a bare regex literal.
+    pub fn mayStartRegex(&self, source: &str) -> bool {
+        self.kind == TokenKind::symbol
+            && self.span.text(source).is_some_and(|text| {
+                text.match_indices('/').any(|(offset, _)| {
+                    let next = self.span.start() + offset + 1;
+                    source
+                        .as_bytes()
+                        .get(next)
+                        .is_some_and(|byte| !TokenKind::isPlainWhitespace(*byte))
+                })
+            })
+    }
+
     /// Checks complete ordered coverage with nonempty tokens and only plain whitespace in gaps.
     pub fn validate(source: &str, tokens: &[Self]) -> Result<(), String> {
         let mut end = 0;

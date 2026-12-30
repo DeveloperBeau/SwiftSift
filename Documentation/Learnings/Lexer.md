@@ -34,7 +34,7 @@
 
 - Trap. A script header or raw identifier can contain string and comment delimiters.
 - Evidence. A header containing a block comment opener can hide the next declaration. A quoted name containing two slashes can hide the rest of its line.
-- Rule. Keep a leading script header in one comment token. Reject backtick identifiers before scanning their contents.
+- Rule. Keep a leading script header in one comment token. Keep a complete backtick name in one word during selected checks. Reject it in declaration checks.
 
 ## Operators ending in a star
 
@@ -83,3 +83,33 @@
 - Trap. A name can match an argument label without starting that argument.
 - Evidence. SwiftParser separates the version after both `target: availability` and `target: availability(_:)`. The scanner used to lose the second label.
 - Rule. Require the colon before entering a version list. Otherwise process the next token in the existing argument list.
+
+## Interpolation boundaries
+
+- Trap. Searching for a closing parenthesis can end an interpolation inside a comment or nested string.
+- Evidence. A backtick name can contain a closing parenthesis. A directive can also appear in a real comment beside that name.
+- Rule. Use the Swift scanner inside each interpolation. Count delimiters only on symbol tokens.
+
+## Multiline layout
+
+- Trap. Leading spaces can be either indentation or part of the string value.
+- Evidence. SwiftParser excludes the closing indentation from each content line. Extra spaces and interior line breaks remain in the segment.
+- Rule. Wait for the closing prefix before assigning the line ranges. Keep each layout range when checking an edit.
+
+## Raw escape counts
+
+- Trap. A syntax tree alone cannot prove that a delimited escape compiles.
+- Evidence. SwiftParser accepted a raw newline escape with one surplus hash. The Swift compiler rejected it.
+- Rule. Require matching counts for an active escape. Treat fewer hashes as text and reject a surplus.
+
+## Quotes inside patterns
+
+- Trap. A regex can contain three consecutive quotes.
+- Evidence. SwiftParser keeps the quotes in one regex pattern. Treating them as a multiline string masked the error for a later directive.
+- Rule. Check detached slashes before interpreting quotes inside a pattern. Keep the opening slash visible to the directive guard.
+
+## Slash operators
+
+- Trap. A binary operator can contain two slashes. A keyword can also name a member.
+- Evidence. Swift 6 accepts a custom infix operator containing slashes after `x!` and `S().in`. The same slashes can delimit a pattern after `while`. The compiler treats a raw tab as a separator in a prefix expression followed by division.
+- Rule. Track the previous operand and the full operator width. Keep the contexts for member names, postfix operators and `try?` separate. Reject unresolved slashes before they can hide an interpolation boundary.
