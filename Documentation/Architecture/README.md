@@ -1,4 +1,4 @@
 # Architecture
 
-- [Policy](Policy.md) is current. It covers the repository checker.
-- [RustSyntax](RustSyntax.md) covers the local Rust syntax visitor.
+- [Policy](Policy.md) is current. It covers Rust checks, documentation links and registers.
+- [RustSyntax](RustSyntax.md) is current. It covers the local Rust syntax visitor.
