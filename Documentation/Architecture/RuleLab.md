@@ -45,5 +45,24 @@ A single observation does not establish comparative speed.
 
 The suite uses a recording double for complete calls and injected actions for directory cleanup.
 It tests control findings, missing triggers, every comparison step, status conflicts, byte bounds, settings and diagnostic paths.
-Measurement tests cover time and buffer boundaries without starting processes.
+Measurement tests cover cleanup, time and buffer boundaries without starting processes.
 Run the external checks separately from the suite.
+
+## Repeated comparisons
+
+Benchmark selects the workload matrix and uses BenchmarkHosting to obtain a session.
+Workspace manages cleanup for the process directories and the session.
+LocalRunner gives each executable a distinct temporary home for the whole session.
+This preserves warmup effects without using a developer's home.
+Each command receives a new directory and private source files.
+
+1. Resolve the three executable identities. Prepare a workload once and use the same source bytes for each side.
+2. Alternate the starting side on each pair of trials. Discard the costs of the first two pairs and keep their correctness results.
+3. Check the exit code, both streams and all file bytes on every invocation. The combined workload passes the actual formatter output to the linter. Add the two durations and CPU costs. Keep the larger process peak.
+4. Report eleven measured samples per side. Sort wall and CPU observations independently for the median and nearest-rank 95th percentile. Keep the largest peak. Omit the ratio if any command in the workload differed.
+
+Missing files, invalid measurements, overflow and process failures abort the report.
+A completed comparison with any difference returns 1.
+The suite verifies trial ordering, aggregate calculations, resource bounds, invalid inputs and teardown through a recording host.
+Individual workload tests check each executable, its options and the reported tool identities.
+The full matrix test checks the byte counts, invocation counts and ratio decisions together.

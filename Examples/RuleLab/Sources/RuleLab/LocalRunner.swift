@@ -3,11 +3,29 @@ import Foundation
 import Measurement
 
 /// Launches explicitly selected local tools against private copies of the samples.
-struct LocalRunner: Running {
+struct LocalRunner: BenchmarkHosting {
     let files: FileManager
     let root: URL
     let environment: [String: String]
     let newName: () -> String
+    let homes: [String: String]
+
+    func withHomes<Result>(for executables: [String], run: (any Running) throws -> Result) throws -> Result {
+        let folder = root.appendingPathComponent(newName(), isDirectory: true)
+        return try Workspace.withDirectory(create: {
+            try files.createDirectory(at: folder, withIntermediateDirectories: false,
+                                      attributes: [.posixPermissions: 0o700])
+        }, remove: {
+            try files.removeItem(at: folder)
+        }, execute: {
+            let names = try Workspace.homes(for: executables, directory: folder.path) { name in
+                try files.createDirectory(atPath: name, withIntermediateDirectories: false,
+                                          attributes: [.posixPermissions: 0o700])
+            }
+            return try run(LocalRunner(files: files, root: root, environment: environment,
+                                       newName: newName, homes: names))
+        })
+    }
 
     func executableBytes(at path: String) throws -> UInt64 {
         guard path.hasPrefix("/"), !path.utf8.contains(0), files.isExecutableFile(atPath: path)
@@ -62,7 +80,7 @@ struct LocalRunner: Running {
             return String(cString: path)
         }
         let parameters = [request.executable] + request.arguments + paths
-        let variables = request.environment(from: environment, directory: workspace.path)
+        let variables = request.environment(from: environment, directory: workspace.path, homes: homes)
         var arguments = parameters.map { strdup($0) }
         var settings = variables.map { strdup($0) }
         defer {

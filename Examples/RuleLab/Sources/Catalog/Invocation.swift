@@ -29,16 +29,7 @@ package struct Invocation {
                   && files.count == 1 && !names.contains("commands.json") }) ?? true
         else { throw RuleCatalog.Failure.usage }
 
-        try create()
-        let result: Result
-        do {
-            result = try execute()
-        } catch {
-            try remove()
-            throw error
-        }
-        try remove()
-        return result
+        return try Workspace.withDirectory(create: create, remove: remove, execute: execute)
     }
 
     private static func isRelative(_ name: String) -> Bool {
@@ -60,8 +51,9 @@ package struct Invocation {
     }
 
     /// Retain tool discovery settings and place user files in the disposable directory.
-    package func environment(from parent: [String: String], directory: String) -> [String] {
-        var result = ["HOME=\(directory)", "TMPDIR=\(directory)", "LC_ALL=C"]
+    package func environment(from parent: [String: String], directory: String, homes: [String: String]) -> [String] {
+        let home = homes[executable] ?? directory
+        var result = ["HOME=\(home)", "TMPDIR=\(directory)", "LC_ALL=C"]
         if usesStableHashing { result.append("SWIFT_DETERMINISTIC_HASHING=1") }
         for key in ["PATH", "DEVELOPER_DIR", "TOOLCHAINS"] {
             if let value = parent[key] { result.append("\(key)=\(value)") }

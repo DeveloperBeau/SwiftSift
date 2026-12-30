@@ -36,6 +36,7 @@ A second fix skips the write. Sift reports repeated imports and leaves them in p
 | [Xcode](Documentation/SwiftSift.docc/Xcode.md) | Add an opt-in Run Script phase before or after compilation. Use a shared aggregate target for a workspace. |
 | [Git and CI](Documentation/SwiftSift.docc/GitAndCI.md) | Check staged files, outgoing revisions or a clean checkout. Sift installs no hooks. |
 | [RuleLab](Documentation/SwiftSift.docc/RuleLab.md) | Inspect triggering sources, clean controls, diagnostics and expected edits for 425 reference entries. |
+| [Benchmarks](Documentation/SwiftSift.docc/Compatibility.md) | Compare local executables on identical source sets. Inspect timing, memory and differences. |
 | [Style examples](Examples/README.md) | Open Swift packages for Airbnb, Kodeco, Infinum and the two tools' own styles. |
 
 Warnings and errors go to standard error.
