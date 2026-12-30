@@ -9,3 +9,7 @@
 /Examples/Infinum/.swiftpm/
 /Examples/Kodeco/.build/
 /Examples/Kodeco/.swiftpm/
+/Examples/Linter/.build/
+/Examples/Linter/.swiftpm/
+/Examples/Formatter/.build/
+/Examples/Formatter/.swiftpm/

@@ -73,6 +73,8 @@ Open a Package.swift in Xcode or run these commands from the repository root.
 swift test --package-path Examples/Airbnb
 swift test --package-path Examples/Kodeco
 swift test --package-path Examples/Infinum
+swift test --package-path Examples/Linter
+swift test --package-path Examples/Formatter
 ```
 
 Each package has a library in Sources and a comparison target in Violations.
@@ -85,6 +87,8 @@ The current sift command does not load them. It has no dependency on the origina
 | [Airbnb](Airbnb/.swiftsift.toml) | [Linter and formatter](https://github.com/airbnb/swift/tree/fc42fb569ed465de95c963dda82376ad92be4bfd/Sources/AirbnbSwiftFormatTool) | 11 lint and 107 format rules. The formatter uses two spaces and changes the count comparison to isEmpty. The linter accepts both samples. |
 | [Kodeco](Kodeco/.swiftsift.toml) | [Swift style guide](https://github.com/kodecocodes/swift-style-guide/blob/e6d4eda9b00f015f137dd253b53895af3fa426f7/com.raywenderlich.swiftlint.yml) | 135 lint rules and one analyzer rule. The input triggers emptyCount once and indentationWidth twice. |
 | [Infinum](Infinum/.swiftsift.toml) | [Swift style guide](https://github.com/infinum/swift-style-guide/blob/5f8c294b5bb6b19a478611dcb6d95f2a22fe3e6b/.swiftlint.yml) | 133 lint rules and two analyzer rules. The input triggers emptyCount. The warning and error line limits are 150 and 250. |
+| [Linter](Linter/.swiftsift.toml) | [SwiftLint project](https://github.com/realm/SwiftLint/blob/baf97e1b3d44dac74eecd15f8fa39ec45b996ad0/.swiftlint.yml) | 216 lint rules and two analyzer rules. The input triggers emptyCount. |
+| [Formatter](Formatter/.swiftsift.toml) | [SwiftFormat project](https://github.com/swiftformat/SwiftFormat/blob/907437ed88aae927eb2c29b9aeeeb203b5ae40ef/.swiftformat) | 114 format rules. The formatter preserves four spaces and replaces the count comparison. |
 
 Use Sources/Inventory/Inventory.swift as the clean sample.
 To compare a violation under the same path filters, substitute Violations/Inventory.swift in a disposable copy.
@@ -92,6 +96,7 @@ The table describes checks run with the pinned reference binaries. Analyzer sett
 
 The Airbnb revision predates settings unavailable in the pinned formatter. Kodeco exclusions are relative to the package.
 Infinum uses an original diagnostic message for inferred initializers. Its rule selection and limits describe observed settings.
+The Linter example uses Sources for its sample path in place of Source. The formatter-only example disables lint and analyzer rules.
 The lint-only profiles set the format rule list to an empty array.
 
 ## Reading a translation

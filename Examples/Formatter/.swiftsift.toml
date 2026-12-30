@@ -1,0 +1,156 @@
+schema = 1
+
+[lint]
+rules = []
+analyze = []
+
+[format]
+rules = [
+    "andOperator",
+    "anyObjectProtocol",
+    "applicationMain",
+    "assertionFailures",
+    "blankLineAfterImports",
+    "blankLinesAroundMark",
+    "blankLinesAtEndOfScope",
+    "blankLinesAtStartOfScope",
+    "blankLinesBetweenChainedFunctions",
+    "blankLinesBetweenImports",
+    "blankLinesBetweenScopes",
+    "braces",
+    "conditionalAssignment",
+    "consecutiveBlankLines",
+    "consecutiveSpaces",
+    "consistentSwitchCaseSpacing",
+    "contentBuilder",
+    "docComments",
+    "docCommentsBeforeModifiers",
+    "duplicateImports",
+    "elseOnSameLine",
+    "emptyBraces",
+    "enumNamespaces",
+    "environmentEntry",
+    "extensionAccessControl",
+    "extensionAttributes",
+    "fileHeader",
+    "fileMacro",
+    "genericExtensions",
+    "headerFileName",
+    "hoistAwait",
+    "hoistPatternLet",
+    "hoistTry",
+    "indent",
+    "initCoderUnavailable",
+    "isEmpty",
+    "leadingDelimiters",
+    "linebreakAtEndOfFile",
+    "linebreaks",
+    "modifierOrder",
+    "modifiersOnSameLine",
+    "nestedIf",
+    "noForceTryInTests",
+    "noForceUnwrapInTests",
+    "numberFormatting",
+    "opaqueGenericParameters",
+    "preferFinalClasses",
+    "preferForLoop",
+    "preferKeyPath",
+    "redundantAsync",
+    "redundantBackticks",
+    "redundantBreak",
+    "redundantClosure",
+    "redundantEmptyView",
+    "redundantEnumerated",
+    "redundantEquatable",
+    "redundantExtensionACL",
+    "redundantFileprivate",
+    "redundantGet",
+    "redundantInit",
+    "redundantInternal",
+    "redundantLet",
+    "redundantLetError",
+    "redundantMemberwiseInit",
+    "redundantNilInit",
+    "redundantObjc",
+    "redundantOptionalBinding",
+    "redundantParens",
+    "redundantPattern",
+    "redundantPublic",
+    "redundantRawValues",
+    "redundantReturn",
+    "redundantSelf",
+    "redundantStaticSelf",
+    "redundantSwiftTestingSuite",
+    "redundantSwiftUIGroup",
+    "redundantThrows",
+    "redundantType",
+    "redundantTypedThrows",
+    "redundantVariable",
+    "redundantVoidReturnType",
+    "repeatedGuard",
+    "semicolons",
+    "simplifyGenericConstraints",
+    "sortDeclarations",
+    "sortImports",
+    "sortTypealiases",
+    "spaceAroundBraces",
+    "spaceAroundBrackets",
+    "spaceAroundComments",
+    "spaceAroundGenerics",
+    "spaceAroundOperators",
+    "spaceAroundParens",
+    "spaceInsideBraces",
+    "spaceInsideBrackets",
+    "spaceInsideComments",
+    "spaceInsideGenerics",
+    "spaceInsideParens",
+    "strongOutlets",
+    "strongifiedSelf",
+    "swiftTestingTestCaseNames",
+    "todos",
+    "trailingClosures",
+    "trailingCommas",
+    "trailingSpace",
+    "typeSugar",
+    "unusedArguments",
+    "void",
+    "wrap",
+    "wrapArguments",
+    "wrapAttributes",
+    "wrapMultilineStatementBraces",
+    "wrapSingleLineComments",
+    "yodaConditions",
+]
+excluded = ["Tests/XCTestManifests.swift", "Tests/BadConfig", "Snapshots", "Build", "PluginTests"]
+
+[format.settings]
+allman = false
+binaryGrouping = ["4", "8"]
+trailingCommas = "always"
+decimalGrouping = ["3", "6"]
+elsePosition = "same-line"
+voidType = "void"
+exponentCase = "lowercase"
+exponentGrouping = "disabled"
+fractionGrouping = "disabled"
+header = "ignore"
+hexGrouping = ["4", "8"]
+hexLiteralCase = "uppercase"
+ifdef = "indent"
+indent = 4
+indentCase = false
+importGrouping = "testable-bottom"
+linebreaks = "lf"
+maxWidth = "none"
+octalGrouping = ["4", "8"]
+operatorFunc = "spaced"
+patternLet = "hoist"
+ranges = "spaced"
+self = "remove"
+semicolons = "inline"
+stripUnusedArgs = "always"
+swiftVersion = "5.7"
+trimWhitespace = "always"
+wrapArguments = "preserve"
+wrapCollections = "preserve"
+wrapConditions = "after-first"
