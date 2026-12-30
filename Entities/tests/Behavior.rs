@@ -71,3 +71,37 @@ fn generatedBytePairsMatchIndependentScalarWidths() {
         }
     }
 }
+
+#[test]
+fn separatorsRequireExactlyOneSignAndHorizontalGapsOnBothSides() {
+    use Entities::AssignmentSeparator;
+    for (separator, expected) in [
+        ("=", true),
+        (" = ", true),
+        (" \t=\t", true),
+        ("  = \t ", true),
+        ("", false),
+        ("==", false),
+        ("!=", false),
+        (" = = ", false),
+        (" == ", false),
+        ("=>", false),
+        ("\n= ", false),
+        (" =\r", false),
+        ("= ", false),
+        ("\t=", false),
+        ("\u{a0}=\u{a0}", false),
+        ("/*a*/= ", false),
+        (" =/**/", false),
+    ] {
+        let text = format!("é{separator}2");
+        let range = Entities::Span::new(&text, 2, 2 + separator.len()).unwrap();
+        let actual = AssignmentSeparator::new(&text, range);
+        assert_eq!(actual.is_some(), expected, "{separator:?}");
+        if let Some(item) = actual {
+            assert_eq!(item.span().text(&text), Some(separator));
+        }
+    }
+    let foreign = Entities::Span::new("x=2", 1, 2).unwrap();
+    assert_eq!(AssignmentSeparator::new("é", foreign), None);
+}
