@@ -14,3 +14,7 @@ An AssignmentSeparator contains one assignment sign. It defines the assignment r
 Entities/tests/Behavior.rs checks invalid offsets, empty inputs and Unicode. Generated cases compare every byte pair against an independent list of scalar widths.
 
 Entities/tests/Flow.rs checks exact token reconstruction and transfer from a finding to an edit.
+
+An Inspection binds one token stream, statement list and analysis to the same input. A Revision holds the resulting bytes and their own diagnostic coordinates. The coordinate test checks these values against different revisions.
+
+TokenKind defines plain whitespace for parsing and edit verification. It includes space, horizontal tab, carriage return and line feed. A test checks all 256 byte values. The lexer also recognizes vertical tab, form feed and null as whitespace. They cannot pass the parser.

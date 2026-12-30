@@ -5,5 +5,6 @@
 - [Lexer](Lexer.md) is current. It covers Swift token boundaries and source preservation.
 - [Parser](Parser.md) is current. It covers top-level declarations and conditional boundaries.
 - [Rules](Rules.md) is current. It includes the rule register and finding ranges.
+- [EditSafety](EditSafety.md) is current. It covers revision validation and stable edits.
 - [Policy](Policy.md) is current. It covers Rust checks, documentation links and registers.
 - [RustSyntax](RustSyntax.md) is current. It covers the local Rust syntax visitor.
