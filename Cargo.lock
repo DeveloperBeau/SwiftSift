@@ -29,6 +29,14 @@ name = "Entities"
 version = "0.1.0"
 
 [[package]]
+name = "Fix"
+version = "0.1.0"
+dependencies = [
+ "Domain",
+ "Entities",
+]
+
+[[package]]
 name = "Lexer"
 version = "0.1.0"
 dependencies = [

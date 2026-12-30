@@ -1,4 +1,4 @@
-//! Tests for transfer of exact source data and errors across all three contracts.
+//! Tests for transfer of exact source data and errors across all four contracts.
 use Domain::{CheckedSource, Checking, SourceReading, SourceWriting};
 use Entities::{Analysis, Edit, Finding, Span};
 use std::cell::RefCell;
@@ -98,4 +98,54 @@ fn lineEndingOnlyChangesStillRequireOneWrite() {
         file.events.borrow().last().unwrap(),
         "replace A.swift \u{feff}let café=1\r\n -> \u{feff}let café=1\n"
     );
+}
+
+impl Domain::Revising for File {
+    fn revision(&self, source: &str) -> Result<Entities::Revision, String> {
+        self.events.borrow_mut().push(format!("revise {source}"));
+        let output = "\u{feff}let café = 1\r\nimport A\nimport A\n";
+        Ok(Entities::Revision {
+            source: output.into(),
+            findings: vec![Finding {
+                span: Span::new(output, 34, 35).unwrap(),
+                ruleID: "duplicateImports".into(),
+                message: "Second A".into(),
+            }],
+        })
+    }
+}
+
+#[test]
+fn aLongerRevisionCanReturnNewCoordinatesOnlyAfterPublication() {
+    for failure in [None, Some("Busy"), None] {
+        let file = File {
+            events: RefCell::new(vec![]),
+            failure,
+        };
+        let original = Domain::RevisedSource::read("É.swift", &file, &file).unwrap();
+        let result = original.writeChanges(&file);
+        if failure.is_some() {
+            assert_eq!(result.unwrap_err(), "Busy");
+        } else {
+            let revised = result.unwrap();
+            assert_eq!(
+                revised.source,
+                "\u{feff}let café = 1\r\nimport A\nimport A\n"
+            );
+            assert_eq!(revised.findings.len(), 1);
+            let warning = &revised.findings[0];
+            assert_eq!(warning.ruleID, "duplicateImports");
+            assert_eq!((warning.span.start(), warning.span.end()), (34, 35));
+            assert_eq!(warning.span.text(&revised.source), Some("A"));
+            assert_eq!(warning.message, "Second A");
+        }
+        assert_eq!(
+            *file.events.borrow(),
+            [
+                "read É.swift",
+                "revise \u{feff}let café=1\r\n",
+                "replace É.swift \u{feff}let café=1\r\n -> \u{feff}let café = 1\r\nimport A\nimport A\n"
+            ]
+        );
+    }
 }
