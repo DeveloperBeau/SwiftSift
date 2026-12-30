@@ -11,7 +11,7 @@ sift fix Sources Tests     # Apply safe fixes and formatting, then report remain
 
 ## Rust engine
 
-SwiftSift will ship as a standalone Rust executable with a reusable Rust library. We plan to build our own lossless Swift lexer and parser, with no required Tree-sitter or Swift toolchain dependency. Each new dependency should solve a documented problem and justify its build cost and maintenance burden.
+SwiftSift will ship as a standalone Rust executable with a reusable Rust library. We plan to build our own lossless Swift lexer and parser, without Tree-sitter. Syntax-only checks will run without a Swift toolchain. Compiler-backed analysis may require a matching toolchain and build context. Each new dependency should solve a documented problem and justify its build cost and maintenance burden.
 
 ## Choose when to run SwiftSift
 
@@ -36,10 +36,14 @@ When a formatter wraps a long line, the linter should agree with the result. Swi
 
 Both commands will use the same Swift syntax tree, configuration and edit planner. The planner will apply safe lint fixes before formatting, reparse the result and check it again. If another pass would change the file, SwiftSift will report the conflicting rules and leave the original untouched.
 
-## First milestone
+## Version 1.0 release criteria
+
+Full [SwiftLint and SwiftFormat parity](docs/parity.md) is required for v1. This includes analyzer rules, configuration, fixes, reporting and developer workflows. The [rule inventory](docs/rules.csv) tracks each upstream entry separately. All entries are pending.
+
+## v0.1 — Prove edits are safe
 
 - Build the Rust library and CLI with a lossless lexer and initial parser for imports and simple declarations.
-- Start with spacing around assignments and a check for duplicate imports.
+- Start with spacing around assignments and a read-only check for duplicate imports.
 - Test both commands on the same fixtures, including comments, strings and conditional compilation.
 - Require a second fix run to produce zero edits. Check mode must report every pending edit without changing files.
 

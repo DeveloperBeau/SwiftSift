@@ -1,6 +1,6 @@
 # SwiftSift design
 
-This is a proposal. The CLI, parser and integrations are still to be built.
+The [v1 parity requirements](parity.md) apply across all stages. This is a proposal. The CLI, parser and integrations are still to be built.
 
 ## 1. Build a lossless Swift parser in Rust
 
@@ -8,11 +8,11 @@ Keep the original source buffer. Record byte ranges for every token, including w
 
 Start with imports and simple declarations. Grow the grammar to cover expressions, operators, generics, closures, attributes, macros and conditional compilation. Give raw strings, interpolation, nested comments, regex literals and Swift's whitespace-sensitive operators dedicated fixtures. If the parser cannot establish a safe boundary, skip edits for that file and explain why. Never turn an unsupported construct into a clean check.
 
-Use the Swift compiler in development tests to compare parse acceptance before and after fixes. Include valid and malformed examples across supported Swift versions. A successful parse alone cannot prove semantic equivalence. Rules that need type information must stay disabled until they have a reliable source of it.
+Use the Swift compiler in development tests to compare parse acceptance before and after fixes. Include valid and malformed examples across supported Swift versions. A successful parse alone cannot prove semantic equivalence. Provide a compiler-backed analysis path for semantic rules before v1. If required build information is missing, report incomplete analysis and fail the requested check.
 
 ### Follow upstream Swift
 
-Use the [Swift language reference](https://github.com/swiftlang/swift-book/tree/main/TSPL.docc/ReferenceManual) for grammar and the matching released [SwiftParser](https://github.com/swiftlang/swift-syntax/tree/main/Sources/SwiftParser) for implementation details. Use [SwiftParser tests](https://github.com/swiftlang/swift-syntax/tree/main/Tests/SwiftParserTest) and [compiler parsing tests](https://github.com/swiftlang/swift/tree/main/test/Parse) to identify edge cases. Keep these references in development tooling so users can run SwiftSift without installing Swift.
+Use the [Swift language reference](https://github.com/swiftlang/swift-book/tree/main/TSPL.docc/ReferenceManual) for grammar and the matching released [SwiftParser](https://github.com/swiftlang/swift-syntax/tree/main/Sources/SwiftParser) for implementation details. Use [SwiftParser tests](https://github.com/swiftlang/swift-syntax/tree/main/Tests/SwiftParserTest) and [compiler parsing tests](https://github.com/swiftlang/swift/tree/main/test/Parse) to identify edge cases. Keep these references in development tooling so syntax-only checks work without installing Swift.
 
 For each supported release, record the toolchain version, language mode, feature flags and upstream revisions. Compare token boundaries, syntax structure and error recovery against that version of SwiftParser. Compare acceptance against the matching compiler in parse-only mode. Reduce discrepancies to regression fixtures with upstream links. If the references disagree, document the difference and withhold affected fixes until it is understood.
 
