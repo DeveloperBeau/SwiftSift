@@ -64,3 +64,74 @@ The suite works offline and never runs the upstream tools.
 A verified inventory establishes coverage of the listed names. It does not establish SwiftSift compatibility with every setting or workflow.
 
 See [third-party notices](NOTICES.md) for the example licenses.
+
+## Standalone projects
+
+Open a Package.swift in Xcode or run these commands from the repository root.
+
+```sh
+swift test --package-path Examples/Airbnb
+swift test --package-path Examples/Kodeco
+swift test --package-path Examples/Infinum
+```
+
+Each package has a library in Sources and a comparison target in Violations.
+Both versions of the inventory query run against the same inputs.
+The tests check the behavior of the Swift code. The translated settings are reference examples.
+The current sift command does not load them. It has no dependency on the original configurations.
+
+| Profile | Published settings used for translation | Example difference |
+| --- | --- | --- |
+| [Airbnb](Airbnb/.swiftsift.toml) | [Linter and formatter](https://github.com/airbnb/swift/tree/fc42fb569ed465de95c963dda82376ad92be4bfd/Sources/AirbnbSwiftFormatTool) | 11 lint and 107 format rules. The formatter uses two spaces and changes the count comparison to isEmpty. The linter accepts both samples. |
+| [Kodeco](Kodeco/.swiftsift.toml) | [Swift style guide](https://github.com/kodecocodes/swift-style-guide/blob/e6d4eda9b00f015f137dd253b53895af3fa426f7/com.raywenderlich.swiftlint.yml) | 135 lint rules and one analyzer rule. The input triggers emptyCount once and indentationWidth twice. |
+| [Infinum](Infinum/.swiftsift.toml) | [Swift style guide](https://github.com/infinum/swift-style-guide/blob/5f8c294b5bb6b19a478611dcb6d95f2a22fe3e6b/.swiftlint.yml) | 133 lint rules and two analyzer rules. The input triggers emptyCount. The warning and error line limits are 150 and 250. |
+
+Use Sources/Inventory/Inventory.swift as the clean sample.
+To compare a violation under the same path filters, substitute Violations/Inventory.swift in a disposable copy.
+The table describes checks run with the pinned reference binaries. Analyzer settings require their own compiler inputs.
+
+The Airbnb revision predates settings unavailable in the pinned formatter. Kodeco exclusions are relative to the package.
+Infinum uses an original diagnostic message for inferred initializers. Its rule selection and limits describe observed settings.
+The lint-only profiles set the format rule list to an empty array.
+
+## Reading a translation
+
+The first example below shows a small selection of settings from Kodeco. The full file lists every selected rule.
+
+```toml
+schema = 1
+
+[lint]
+rules = ["emptyCount", "forceCast", "indentationWidth"]
+analyze = ["unusedImport"]
+excluded = ["Carthage", "Pods", "DerivedData"]
+
+[lint.settings]
+forceCast = "warning"
+indentationWidth = { indentationWidth = 2 }
+```
+
+The following excerpt expresses a subset of the Airbnb formatting choices.
+
+```toml
+schema = 1
+
+[format]
+rules = ["indent", "isEmpty", "wrap"]
+
+[format.settings]
+indent = 2
+maxWidth = 130
+wrapArguments = "before-first"
+```
+
+| Source setting | Native representation |
+| --- | --- |
+| only_rules, opt_in_rules and disabled_rules | Resolve against the captured defaults once and write the final lint.rules list. |
+| analyzer_rules | List semantic checks in lint.analyze. |
+| line_length.warning | Set lint.settings.lineLength.warning. |
+| custom_rules | Store each regular expression, message and scope under patterns. |
+| --rules, --enable and --disable | Store the resulting format.rules list. |
+| --indent, --max-width and --wrap-arguments | Set format.settings.indent, maxWidth and wrapArguments. |
+
+Keep the two rule families separate when their names overlap. An explicit empty list disables a family in these examples. For a manual translation, use the pinned defaults for omitted settings. Prefer the SwiftLint default when two defaults conflict. See [notices](NOTICES.md) for attribution.

@@ -46,11 +46,15 @@ impl SourceReading for LocalFiles {
 }
 
 fn isSwiftOutput(name: &str, kind: &Entry) -> bool {
+    let Some((package, output)) = name.rsplit_once('/') else {
+        return false;
+    };
     matches!(kind, Entry::directory)
         && matches!(
-            name,
-            "Examples/RuleLab/.build" | "Examples/RuleLab/.swiftpm"
+            package,
+            "Examples/RuleLab" | "Examples/Airbnb" | "Examples/Infinum" | "Examples/Kodeco"
         )
+        && matches!(output, ".build" | ".swiftpm")
 }
 
 fn inspect(source: &impl SourceReading, root: &Path) -> Result<(), String> {
@@ -306,19 +310,22 @@ mod tests {
 
     #[test]
     fn onlyRealSwiftPackageOutputDirectoriesAreSkipped() {
-        for leaf in [".build", ".swiftpm"] {
-            let output = format!("Examples/RuleLab/{leaf}");
-            assert!(isSwiftOutput(&output, &Entry::directory));
-            for kind in [Entry::file, Entry::other, Entry::link] {
-                assert!(!isSwiftOutput(&output, &kind));
-            }
-            for index in 0..=96 {
-                for name in [
-                    format!("Examples/Other{index}/{leaf}"),
-                    format!("{output}{index}"),
-                    format!("Examples/RuleLab/Source{index}/{leaf}"),
-                ] {
-                    assert!(!isSwiftOutput(&name, &Entry::directory), "{name}");
+        for package in ["RuleLab", "Airbnb", "Infinum", "Kodeco"] {
+            for leaf in [".build", ".swiftpm"] {
+                let output = format!("Examples/{package}/{leaf}");
+                assert!(isSwiftOutput(&output, &Entry::directory), "{output}");
+                for kind in [Entry::file, Entry::other, Entry::link] {
+                    assert!(!isSwiftOutput(&output, &kind));
+                }
+                for index in 0..=96 {
+                    for name in [
+                        format!("Examples/{package}{index}/{leaf}"),
+                        format!("{output}{index}"),
+                        format!("Examples/{package}/Source{index}/{leaf}"),
+                        format!("Other{index}/{package}/{leaf}"),
+                    ] {
+                        assert!(!isSwiftOutput(&name, &Entry::directory), "{name}");
+                    }
                 }
             }
         }

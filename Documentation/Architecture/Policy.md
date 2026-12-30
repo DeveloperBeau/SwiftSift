@@ -40,4 +40,4 @@ Tools/Policy/tests/Policy.rs passes in-memory file sets through the same audit a
 
 ## Swift package output
 
-The scan skips real .build and .swiftpm directories directly under Examples/RuleLab. Symbolic links at these paths are rejected. Nested folders with the same names stay in scope.
+The scan skips real .build and .swiftpm directories directly under Examples/RuleLab, Examples/Airbnb, Examples/Infinum and Examples/Kodeco. Symbolic links at these paths are rejected. Nested folders with the same names stay in scope.

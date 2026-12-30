@@ -1,0 +1,280 @@
+schema = 1
+
+[lint]
+rules = [
+    "customRules",
+    "fatalErrorMessage",
+    "implicitlyUnwrappedOptional",
+    "invalidSwiftlintCommand",
+    "legacyCggeometryFunctions",
+    "legacyConstant",
+    "legacyConstructor",
+    "legacyNsgeometryFunctions",
+    "superfluousDisableCommand",
+    "unownedVariableCapture",
+    "unusedOptionalBinding",
+]
+analyze = []
+excluded = ["Carthage", "Pods", ".build"]
+indentation = 2
+
+[patterns.noObjcMembers]
+name = "@objcMembers"
+regex = "@objcMembers"
+message = "Explicitly use @objc on each member you want to expose to Objective-C"
+severity = "error"
+
+[patterns.noDirectStandardOutLogs]
+name = "Writing log messages directly to standard out is disallowed"
+regex = "(\\bprint|\\bdebugPrint|\\bdump|Swift\\.print|Swift\\.debugPrint|Swift\\.dump|_printChanges)\\s*\\("
+matchKinds = ["identifier"]
+message = "Don't commit `print(…)`, `debugPrint(…)`, `dump(…)`, or `_printChanges()` as they write to standard out in release. Either log to a dedicated logging system or silence this warning in debug-only scenarios explicitly using `// swiftlint:disable:next no_direct_standard_out_logs`"
+severity = "error"
+
+[patterns.noFileLiteral]
+name = "#file is disallowed"
+regex = "(#file\\b)"
+matchKinds = ["keyword"]
+message = "Instead of #file, use #fileID by default, or #filePath if you need the exact file path"
+severity = "error"
+
+[patterns.noUncheckedSendable]
+name = "`@unchecked Sendable` is discouraged."
+regex = "@unchecked Sendable"
+matchKinds = ["attribute.builtin", "typeidentifier"]
+message = "Instead of using `@unchecked Sendable`, consider a safe alternative like a standard `Sendable` conformance or using `@preconcurrency import`. If you really must use `@unchecked Sendable`, you can add a `// swiftlint:disable:next no_unchecked_sendable` annotation with an explanation for how we know the type is thread-safe, and why we have to use @unchecked Sendable instead of Sendable. More explanation and suggested safe alternatives are available at https://github.com/airbnb/swift#unchecked-sendable."
+severity = "error"
+
+[lint.settings]
+
+[format]
+rules = [
+    "andOperator",
+    "anyObjectProtocol",
+    "blankLineAfterSwitchCase",
+    "blankLinesAtEndOfScope",
+    "blankLinesAtStartOfScope",
+    "blankLinesBetweenChainedFunctions",
+    "blankLinesBetweenScopes",
+    "blockComments",
+    "braces",
+    "conditionalAssignment",
+    "consecutiveBlankLines",
+    "consecutiveSpaces",
+    "consistentSwitchCaseSpacing",
+    "contentBuilder",
+    "docComments",
+    "docCommentsBeforeModifiers",
+    "duplicateImports",
+    "elseOnSameLine",
+    "emptyBraces",
+    "enumNamespaces",
+    "environmentEntry",
+    "extensionAccessControl",
+    "genericExtensions",
+    "hoistPatternLet",
+    "ifExpressions",
+    "indent",
+    "isEmpty",
+    "linebreakAtEndOfFile",
+    "markTypes",
+    "modifiersOnSameLine",
+    "noForceTryInTests",
+    "noForceUnwrapInTests",
+    "noGuardInTests",
+    "opaqueGenericParameters",
+    "organizeDeclarations",
+    "preferContains",
+    "preferCountWhere",
+    "preferFinalClasses",
+    "preferFirstWhere",
+    "preferFlatMap",
+    "preferForLoop",
+    "preferLazyMap",
+    "preferMinOverSorted",
+    "preferStructSwiftTestingSuites",
+    "preferSwiftStringAPI",
+    "propertyTypes",
+    "redundantAsync",
+    "redundantBackticks",
+    "redundantBreak",
+    "redundantClosure",
+    "redundantEmptyView",
+    "redundantEquatable",
+    "redundantExtendedLifetime",
+    "redundantFileprivate",
+    "redundantGet",
+    "redundantInit",
+    "redundantInternal",
+    "redundantMemberwiseInit",
+    "redundantOptionalBinding",
+    "redundantParens",
+    "redundantPattern",
+    "redundantPublic",
+    "redundantRawValues",
+    "redundantReturn",
+    "redundantSelf",
+    "redundantSwiftTestingSuite",
+    "redundantSwiftUIGroup",
+    "redundantThrows",
+    "redundantType",
+    "redundantTypedThrows",
+    "redundantVariable",
+    "redundantVoidReturnType",
+    "semicolons",
+    "simplifyGenericConstraints",
+    "singlePropertyPerLine",
+    "sortDeclarations",
+    "sortImports",
+    "sortTypealiases",
+    "spaceAroundBraces",
+    "spaceAroundComments",
+    "spaceAroundOperators",
+    "spaceAroundParens",
+    "spaceInsideBraces",
+    "spaceInsideBrackets",
+    "spaceInsideComments",
+    "spaceInsideParens",
+    "strongifiedSelf",
+    "swiftTestingTestCaseNames",
+    "testSuiteAccessControl",
+    "trailingClosures",
+    "trailingCommas",
+    "trailingSpace",
+    "typeSugar",
+    "unusedArguments",
+    "validateTestCases",
+    "void",
+    "wrap",
+    "wrapArguments",
+    "wrapAttributes",
+    "wrapEnumCases",
+    "wrapFunctionBodies",
+    "wrapIfExpressionBodies",
+    "wrapIfStatementBodies",
+    "wrapMultilineConditionalAssignment",
+    "wrapMultilineStatementBraces",
+    "wrapPropertyBodies",
+    "wrapSwitchCases",
+]
+excluded = ["Carthage", "Pods", ".build"]
+
+[format.settings]
+swiftVersion = "6.4"
+languageMode = 5
+self = "remove"
+importGrouping = ["access-control", "alpha", "attributes-last"]
+trailingCommas = "multi-element-lists"
+trimWhitespace = "always"
+indent = 2
+ifdef = "no-indent"
+indentStrings = true
+wrapArguments = "before-first"
+wrapParameters = "before-first"
+wrapCollections = "before-first"
+wrapConditions = "before-first"
+wrapReturnType = "never"
+wrapEffects = "never"
+closingParen = "balanced"
+callSiteParen = "balanced"
+wrapTypeAliases = "before-first"
+allowPartialWrapping = false
+funcAttributes = "prev-line"
+computedVarAttributes = "prev-line"
+storedVarAttributes = "same-line"
+complexAttributes = "prev-line"
+typeAttributes = "prev-line"
+wrapTernary = "before-operators"
+wrapStringInterpolation = "preserve"
+markStructThreshold = 20
+markEnumThreshold = 20
+organizeTypes = [
+    "class",
+    "struct",
+    "enum",
+    "extension",
+    "actor",
+    "protocol",
+]
+visibilityOrder = [
+    "beforeMarks",
+    "instanceLifecycle",
+    "open",
+    "public",
+    "package",
+    "internal",
+    "fileprivate",
+    "private",
+]
+typeOrder = [
+    "nestedType",
+    "staticProperty",
+    "staticPropertyWithBody",
+    "classPropertyWithBody",
+    "swiftUIPropertyWrapper",
+    "instanceProperty",
+    "instancePropertyWithBody",
+    "staticMethod",
+    "classMethod",
+    "instanceMethod",
+]
+sortSwiftuiProperties = "first-appearance-sort"
+typeBodyMarks = "remove"
+extensionAcl = "on-declarations"
+patternLet = "inline"
+propertyTypes = "inferred"
+typeBlankLines = "consistent"
+emptyBraces = "spaced"
+ranges = "preserve"
+operatorFunc = "no-space"
+someAny = "disabled"
+elsePosition = "same-line"
+guardElse = "next-line"
+singleLineForEach = "convert"
+singleLineTernary = "preserve"
+shortOptionals = "always"
+semicolons = "never"
+docComments = "preserve"
+preferSynthesizedInitForInternalStructs = ["View", "ViewBuilder"]
+guardLikeIfStatements = "convert"
+preferContentBuilder = true
+modifierOrder = [
+    "private",
+    "fileprivate",
+    "internal",
+    "package",
+    "public",
+    "open",
+    "private(set)",
+    "fileprivate(set)",
+    "internal(set)",
+    "package(set)",
+    "public(set)",
+    "open(set)",
+    "override",
+    "final",
+    "dynamic",
+    "optional",
+    "required",
+    "convenience",
+    "indirect",
+    "isolated",
+    "nonisolated",
+    "nonisolated(unsafe)",
+    "lazy",
+    "weak",
+    "unowned",
+    "unowned(safe)",
+    "unowned(unsafe)",
+    "static",
+    "class",
+    "borrowing",
+    "consuming",
+    "mutating",
+    "nonmutating",
+    "prefix",
+    "infix",
+    "postfix",
+    "async",
+]
+maxWidth = 130
