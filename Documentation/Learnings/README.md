@@ -12,5 +12,5 @@
 - [CLI](CLI.md) covers Swift byte columns and batch outcomes.
 - [Policy](Policy.md) records dependency, casing and documentation checks.
 - [RustSyntax](RustSyntax.md) covers the local Rust syntax visitor.
-- [RuleLab](RuleLab.md) records correction, selection and alias traps.
+- [RuleLab](RuleLab.md) records corrections, selection, aliases and process audit traps.
 - [Profiles](Profiles.md) covers settings and path selection.
