@@ -24,6 +24,12 @@ Parse each source revision once. Run lint rules and formatting against the same 
 
 Expose the same diagnostics to every caller, including the path, line, column, severity, rule identifier and message. Support an explicit configuration path so different working directories can share a policy. Keep failure to run distinct from ordinary findings, even in warning mode.
 
+### SourceKit for semantic analysis
+
+Use the Swift project's [SourceKit](https://github.com/swiftlang/swift/tree/main/tools/SourceKit) through its [sourcekitd C interface](https://github.com/swiftlang/swift/blob/main/tools/SourceKit/tools/sourcekitd/include/sourcekitd/sourcekitd.h). Keep the Rust bindings small and isolated. Load the library from the selected toolchain only when enabled rules need it. Keep the Rust parser responsible for source preservation and edits.
+
+Pass the target's real compiler arguments and source revision to SourceKit. Keep results separate across targets, SDKs and build configurations. Discard stale results after edits. Test a file shared by targets with different conditional compilation flags, a missing library and a failed request. Syntax-only runs must still work without SourceKit. Requested semantic checks must explain missing prerequisites and return a failure if incomplete.
+
 ## 3. Add opt-in integrations
 
 ### Swift Package Manager

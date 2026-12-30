@@ -11,7 +11,7 @@ sift fix Sources Tests     # Apply safe fixes and formatting, then report remain
 
 ## Rust engine
 
-SwiftSift will ship as a standalone Rust executable with a reusable Rust library. We plan to build our own lossless Swift lexer and parser, without Tree-sitter. Syntax-only checks will run without a Swift toolchain. Compiler-backed analysis may require a matching toolchain and build context. Each new dependency should solve a documented problem and justify its build cost and maintenance burden.
+SwiftSift will ship as a standalone Rust executable with a reusable Rust library. We plan to build our own lossless Swift lexer and parser, without Tree-sitter. Syntax-only checks will run without a Swift toolchain. Semantic rules will use [SourceKit](https://github.com/swiftlang/swift/tree/main/tools/SourceKit) from the selected Swift toolchain and the project’s build context. Each new dependency should solve a documented problem and justify its build cost and maintenance burden.
 
 ## Choose when to run SwiftSift
 

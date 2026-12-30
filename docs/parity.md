@@ -32,7 +32,7 @@ In unified mode, give each overlapping decision one owner. For incompatible expl
 ### Required beyond the rule list
 
 - Support upstream configuration files, nesting, inheritance, exclusions, overrides, baselines, inline directives, custom rules and extension mechanisms. Test existing project configurations without manual translation.
-- Cover all correction options, analyzer rules, compiler arguments, build logs and cross-file behavior. Twelve SwiftLint entries use SourceKit, including five analyzer rules. Supply the necessary semantic information and disclose toolchain prerequisites. Missing prerequisites must never yield a passing check.
+- Cover all correction options, analyzer rules, compiler arguments, build logs and cross-file behavior. Twelve SwiftLint entries use SourceKit, including five analyzer rules. Use the Swift toolchain’s SourceKit for these rules and disclose toolchain prerequisites. Missing prerequisites must never yield a passing check.
 - Inventory and test every upstream command, flag, option, reporter, stdin and file-list workflow, cache behavior, configuration inference and version selection. Include invalid inputs and failure paths.
 - Validate equivalent editor, library, package, build, hook and CI workflows, including Xcode extensions, targets and workspaces. Follow the [integration plan](design.md).
 
