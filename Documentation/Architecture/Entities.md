@@ -5,6 +5,7 @@ Entities is a Rust library with no dependencies. It contains the source values t
 1. Create a Span with two UTF-8 byte offsets into one source buffer. The end is exclusive. Invalid or reversed boundaries return None. Empty spans represent insertion points.
 2. A Token pairs a span with a TokenKind. The roles are word, whitespace, comment, literal, symbol and unknown. Read the spelling through the span. Preserve every byte, including unclassified text.
 3. A Finding carries the rule ID, message and original span. An Edit carries the rule ID, original span and replacement text. An empty replacement deletes the selected bytes.
+4. An Analysis holds ordered findings and proposed edits for one revision. A proposal carries no guarantee of safety.
 
 Spans store offsets only. Text lookup checks the supplied buffer again. A different buffer can have valid offsets and different text. Keep the original revision alongside these values.
 
