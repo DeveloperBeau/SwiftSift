@@ -1,12 +1,12 @@
 # Learnings
 
-- [Entities](Entities.md) records UTF-8 boundaries and error offsets.
+- [Entities](Entities.md) records UTF-8 boundaries, error offsets and rule identities.
 - [Domain](Domain.md) records source and replacement invariants.
 - [Lexer](Lexer.md) records delimiters, Unicode and error offsets.
 - [Parser](Parser.md) covers assignment gaps, conditional order, open directives and complete source ranges.
 - [Preferences](Preferences.md) records the difference between inherited and explicit rules.
-- [Rules](Rules.md) records assignment and import boundaries.
-- [EditSafety](EditSafety.md) records stale findings and verification traps.
+- [Rules](Rules.md) records assignment, import and line ending boundaries.
+- [EditSafety](EditSafety.md) records stale findings, token changes and unsafe edits.
 - [LocalFiles](LocalFiles.md) records stale sources and safe cleanup.
 - [Check](Check.md) records source and proposal separation.
 - [Fix](Fix.md) records failures during publication.

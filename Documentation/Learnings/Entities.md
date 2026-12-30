@@ -41,3 +41,9 @@
 - Trap. A message may contain a second byte index or none at all.
 - Evidence. The failure test gives the reason its own byte number. A missing conditional terminator names no byte in its explanation.
 - Rule. Pass a separate offset with the reason. Never recover coordinates from a message.
+
+## Rule identities
+
+- Trap. A qualified name, a diagnostic identifier and a displayed title can each use a different spelling.
+- Evidence. The trailing newline check uses `lint/trailingNewline`, `trailing_newline` and `Trailing Newline`.
+- Rule. Keep all three spellings on one value and reject a name from the wrong family.
