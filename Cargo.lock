@@ -19,3 +19,10 @@ version = "0.1.0"
 dependencies = [
  "Entities",
 ]
+
+[[package]]
+name = "Parser"
+version = "0.1.0"
+dependencies = [
+ "Entities",
+]

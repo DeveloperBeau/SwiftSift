@@ -11,3 +11,9 @@
 - Trap. A valid span can select different text after a change.
 - Evidence. The same byte range yields one accented letter in one buffer and two ASCII letters in another.
 - Rule. Retain the original buffer for the lifetime of its findings and edits.
+
+## Conditional boundaries
+
+- Trap. Removing conditional imports can join two unrelated blocks.
+- Evidence. The statement flow test retains a boundary even though the boundary has no source range.
+- Rule. Pass an explicit boundary between unconditional regions.

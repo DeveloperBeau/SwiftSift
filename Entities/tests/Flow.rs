@@ -50,3 +50,29 @@ fn findingsAndEditsRetainOriginalOffsetsAcrossReplacements() {
     assert_eq!(edit.ruleID, "assignmentSpacing");
     assert_eq!(finding.span.text(source), Some("="));
 }
+
+#[test]
+fn statementRolesPreserveTheExactSourceRanges() {
+    use Entities::{AssignmentSeparator, Statement};
+    let source = "import Kit\nlet é=1";
+    let name = Span::new(source, 7, 10).unwrap();
+    let separator = AssignmentSeparator::new(source, Span::new(source, 17, 18).unwrap()).unwrap();
+    let fragments = [
+        Statement::plainImport { module: name },
+        Statement::boundary,
+        Statement::binding { separator },
+    ]
+    .map(|statement| match statement {
+        Statement::plainImport { module } => ("import", module.text(source)),
+        Statement::boundary => ("boundary", None),
+        Statement::binding { separator } => ("assignment", separator.span().text(source)),
+    });
+    assert_eq!(
+        fragments,
+        [
+            ("import", Some("Kit")),
+            ("boundary", None),
+            ("assignment", Some("="))
+        ]
+    );
+}

@@ -1168,6 +1168,10 @@ fn toolingIsLocalAndCannotEnterProducts() {
     assert!(entities.ring == Ring::entities);
     assert_eq!(entities.folder, "Entities");
     assert_eq!(entities.name, "Entities");
+    let registered = &Policy::Modules[5];
+    assert_eq!((registered.name, registered.folder), ("Parser", "Parser"));
+    assert!(registered.ring == Ring::domain);
+    assert_eq!(registered.implements, &[] as &[&str]);
     let registered = &Policy::Modules[4];
     assert_eq!((registered.name, registered.folder), ("Lexer", "Lexer"));
     assert!(registered.ring == Ring::domain);
