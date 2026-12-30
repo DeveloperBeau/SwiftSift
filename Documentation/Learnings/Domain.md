@@ -11,3 +11,9 @@
 - Trap. Text comparison after trimming hides line ending changes.
 - Evidence. The writer double received one call for a CRLF to LF change and no call for identical input.
 - Rule. Compare the actual source and replacement bytes before writing.
+
+## Output coordinates
+
+- Trap. An original range can fit the new file but split a different scalar.
+- Evidence. An offset inside a two-byte letter in the output is a valid boundary in the original ASCII text.
+- Rule. Check each report against the revision the caller will display. Validate it before allowing a write.

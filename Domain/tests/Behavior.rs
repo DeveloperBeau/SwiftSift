@@ -134,3 +134,84 @@ fn generatedInsertionPointsAcceptOnlyKnownBoundaries() {
         }
     }
 }
+
+struct Reviser<'a> {
+    expected: &'a str,
+    result: Result<Entities::Revision, String>,
+    calls: Cell<usize>,
+}
+
+impl Domain::Revising for Reviser<'_> {
+    fn revision(&self, source: &str) -> Result<Entities::Revision, String> {
+        assert_eq!(source, self.expected);
+        self.calls.set(self.calls.get() + 1);
+        self.result.clone()
+    }
+}
+
+#[test]
+fn verificationErrorsCannotYieldAWriteOrASecondAttempt() {
+    let reviser = Reviser {
+        expected: "abc",
+        result: Err("Unstable revision".into()),
+        calls: Cell::new(0),
+    };
+    let read = |result| Domain::RevisedSource::read("Main.swift", &Reader(result), &reviser);
+    assert_eq!(read(Err("Failed to read")).unwrap_err(), "Failed to read");
+    assert_eq!(reviser.calls.get(), 0);
+    assert_eq!(read(Ok("abc")).unwrap_err(), "Unstable revision");
+    assert_eq!(reviser.calls.get(), 1);
+}
+
+#[test]
+fn revisedReportsCheckEveryRangeAgainstTheOutput() {
+    for start in 0..=5 {
+        for end in start..=5 {
+            let finding = |a, b| Finding {
+                span: Span::new("12345", a, b).unwrap(),
+                ruleID: "example".into(),
+                message: "Remaining".into(),
+            };
+            let result = Entities::Revision {
+                source: "é".into(),
+                findings: vec![finding(0, 2), finding(start, end)],
+            };
+            let reviser = Reviser {
+                expected: "abcde",
+                result: Ok(result),
+                calls: Cell::new(0),
+            };
+            let captured =
+                Domain::RevisedSource::read("Main.swift", &Reader(Ok("abcde")), &reviser);
+            if matches!((start, end), (0, 0) | (0, 2) | (2, 2)) {
+                assert!(captured.is_ok());
+            } else {
+                assert_eq!(captured.unwrap_err(), "Invalid source range");
+            }
+            assert_eq!(reviser.calls.get(), 1);
+        }
+    }
+}
+
+#[test]
+fn stableSourceReturnsTheExistingWarningWithoutAWrite() {
+    let revision = Entities::Revision {
+        source: "é".into(),
+        findings: vec![Finding {
+            span: Span::new("é", 0, 2).unwrap(),
+            ruleID: "same".into(),
+            message: "Keep this".into(),
+        }],
+    };
+    let reviser = Reviser {
+        expected: "é",
+        result: Ok(revision),
+        calls: Cell::new(0),
+    };
+    let source = Domain::RevisedSource::read("Main.swift", &Reader(Ok("é")), &reviser).unwrap();
+    let result = source.writeChanges(&UnexpectedWrite).unwrap();
+    assert_eq!(result.source, "é");
+    assert_eq!(result.findings.len(), 1);
+    assert_eq!(result.findings[0].message, "Keep this");
+    assert_eq!(reviser.calls.get(), 1);
+}

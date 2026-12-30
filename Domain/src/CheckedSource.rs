@@ -1,11 +1,11 @@
+use crate::Capture::{self, CapturedSource};
 use crate::{Checking, SourceReading, SourceWriting};
 use Entities::Analysis;
 
 /// An analysis bound to the original path and contents for a single write attempt.
 #[derive(Debug, Eq, PartialEq)]
 pub struct CheckedSource {
-    path: String,
-    source: String,
+    original: CapturedSource,
     analysis: Analysis,
 }
 
@@ -16,28 +16,19 @@ impl CheckedSource {
         reader: &dyn SourceReading,
         checker: &dyn Checking,
     ) -> Result<Self, String> {
-        let source = reader.read(path)?;
-        let analysis = checker.check(&source)?;
-        for span in analysis
-            .findings
-            .iter()
-            .map(|finding| finding.span)
-            .chain(analysis.edits.iter().map(|edit| edit.span))
-        {
-            if span.text(&source).is_none() {
-                return Err("Invalid source range".into());
-            }
-        }
-        Ok(Self {
-            path: path.to_owned(),
-            source,
-            analysis,
-        })
+        let original = CapturedSource::read(path, reader)?;
+        let analysis = checker.check(&original.source)?;
+        Capture::validate(
+            &original.source,
+            &analysis.findings,
+            analysis.edits.iter().map(|edit| edit.span),
+        )?;
+        Ok(Self { original, analysis })
     }
 
     /// The original unmodified source.
     pub fn source(&self) -> &str {
-        &self.source
+        &self.original.source
     }
 
     /// The findings and proposed changes in original coordinates.
@@ -51,10 +42,6 @@ impl CheckedSource {
         writer: &dyn SourceWriting,
         replacement: &str,
     ) -> Result<bool, String> {
-        if self.source == replacement {
-            return Ok(false);
-        }
-        writer.replace(&self.path, &self.source, replacement)?;
-        Ok(true)
+        self.original.writeChanges(writer, replacement)
     }
 }

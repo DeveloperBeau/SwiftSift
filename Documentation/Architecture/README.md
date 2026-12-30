@@ -8,5 +8,6 @@
 - [EditSafety](EditSafety.md) is current. It covers revision validation and stable edits.
 - [LocalFiles](LocalFiles.md) is current. It covers guarded source reads and replacements.
 - [Check](Check.md) is current. It covers read-only checks.
+- [Fix](Fix.md) is current. It covers verified per-file publication.
 - [Policy](Policy.md) is current. It covers Rust checks, documentation links and registers.
 - [RustSyntax](RustSyntax.md) is current. It covers the local Rust syntax visitor.

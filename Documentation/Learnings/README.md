@@ -8,5 +8,6 @@
 - [EditSafety](EditSafety.md) records stale findings and verification traps.
 - [LocalFiles](LocalFiles.md) records stale sources and safe cleanup.
 - [Check](Check.md) records source and proposal separation.
+- [Fix](Fix.md) records failures during publication.
 - [Policy](Policy.md) records dependency, casing and documentation checks.
 - [RustSyntax](RustSyntax.md) covers the local Rust syntax visitor.

@@ -1,14 +1,22 @@
 //! Interfaces for checking and replacing a single source revision.
+#[path = "CapturedSource.rs"]
+mod Capture;
 #[path = "CheckedSource.rs"]
 mod CheckedSources;
 #[path = "Checking.rs"]
 mod Checks;
 #[path = "SourceReading.rs"]
 mod Readers;
+#[path = "RevisedSource.rs"]
+mod RevisedSources;
+#[path = "Revising.rs"]
+mod Revisions;
 #[path = "SourceWriting.rs"]
 mod Writers;
 
 pub use crate::CheckedSources::CheckedSource;
 pub use crate::Checks::Checking;
 pub use crate::Readers::SourceReading;
+pub use crate::RevisedSources::RevisedSource;
+pub use crate::Revisions::Revising;
 pub use crate::Writers::SourceWriting;
