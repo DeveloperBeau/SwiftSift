@@ -57,17 +57,20 @@ fn inspect(source: &impl SourceReading, root: &Path) -> Result<(), String> {
                 .to_str()
                 .ok_or("non-UTF8 path")?
                 .replace(std::path::MAIN_SEPARATOR, "/");
-            if matches!(
-                name.as_str(),
-                ".git" | "Tools/Policy/target" | "Tools/RustSyntax/target"
-            ) {
+            if matches!(name.as_str(), ".git" | "target")
+                || name.strip_suffix("/target").is_some_and(|parent| {
+                    Policy::Modules.iter().any(|module| module.folder == parent)
+                })
+            {
                 continue;
             }
             match kind {
                 Entry::link => return Err(format!("unsupported link {name}")),
                 Entry::directory => directories.push(path),
                 Entry::file => {
-                    if name.ends_with(".rs") || path.ends_with("Cargo.toml") {
+                    if name.ends_with(".rs")
+                        || (name != "Cargo.toml" && path.ends_with("Cargo.toml"))
+                    {
                         files.push((name.clone(), path));
                     }
                     paths.insert(name);
@@ -85,6 +88,10 @@ fn inspect(source: &impl SourceReading, root: &Path) -> Result<(), String> {
     }
     files.sort();
     Policy::auditWith(&files, &Policy::Modules, &|path| source.read(path))?;
+    if !paths.contains("Cargo.toml") {
+        return Err("missing Cargo.toml".into());
+    }
+    Architecture::checkWorkspace(&source.read(&root.join("Cargo.toml"))?, &Policy::Modules)?;
     Documentation::audit(&paths, &Policy::Modules.map(|module| module.name), |name| {
         source.read(&root.join(name))
     })
@@ -110,7 +117,22 @@ mod tests {
     impl SourceReading for Fixture<'_> {
         fn entries(&self, directory: &Path) -> Result<Vec<(PathBuf, Entry)>, String> {
             match directory.to_str().unwrap() {
+                "repo" if self.0 == "nested" => {
+                    Ok(vec![(directory.join("Other"), Entry::directory)])
+                }
+                "repo/Other" => Ok(vec![(directory.join("target"), Entry::directory)]),
+                "repo/Other/target" => Ok(vec![(directory.join("Hidden.rs"), Entry::file)]),
                 "repo" => Ok(vec![
+                    (directory.join("target"), Entry::directory),
+                    (
+                        directory.join(if self.0 == "absent" {
+                            "note"
+                        } else {
+                            "Cargo.toml"
+                        }),
+                        Entry::file,
+                    ),
+                    (directory.join("Entities"), Entry::directory),
                     (directory.join("README.md"), Entry::file),
                     (
                         directory.join("standards.md"),
@@ -132,12 +154,13 @@ mod tests {
                     (directory.join("README.md"), Entry::file),
                     (directory.join("Policy.md"), Entry::file),
                     (directory.join("RustSyntax.md"), Entry::file),
+                    (directory.join("Entities.md"), Entry::file),
                 ]),
                 "repo/Tools" => Ok(vec![
                     (directory.join("Policy"), Entry::directory),
                     (directory.join("RustSyntax"), Entry::directory),
                 ]),
-                "repo/Tools/RustSyntax" => Ok(vec![
+                "repo/Tools/RustSyntax" | "repo/Entities" => Ok(vec![
                     (directory.join("target"), Entry::directory),
                     (directory.join("Cargo.toml"), Entry::file),
                 ]),
@@ -168,11 +191,21 @@ mod tests {
                     "unreadable" => Err("cannot read guide".into()),
                     _ => Ok("[guide](standards.md)".into()),
                 },
-                "README.md" => Ok("[policy](Policy.md) [visitor](RustSyntax.md)".into()),
+                "README.md" => {
+                    Ok("[policy](Policy.md) [visitor](RustSyntax.md) [values](Entities.md)".into())
+                }
                 "Policy.md" => Ok(
                     "# Policy\n## Acronym register\nURL HTML HTTP JSON SDK API CLI UUID ID".into(),
                 ),
-                "RustSyntax.md" | "standards.md" => Ok(String::new()),
+                "Entities.md" | "RustSyntax.md" | "standards.md" => Ok(String::new()),
+                "Cargo.toml" if path == Path::new("repo/Cargo.toml") => match self.0 {
+                    "invalid" => Ok("[workspace]".into()),
+                    "locked" => Err("cannot read workspace".into()),
+                    _ => Ok("[workspace]\nresolver = \"3\"\nmembers = [\"Entities\"]\nexclude = [\"Tools/Policy\", \"Tools/RustSyntax\"]".into()),
+                },
+                "Cargo.toml" if path.ends_with("Entities/Cargo.toml") => {
+                    Ok("[package]\nname = \"Entities\"".into())
+                }
                 "Cargo.toml" if path.ends_with("RustSyntax/Cargo.toml") => {
                     Ok("[package]\nname = \"RustSyntax\"".into())
                 }
@@ -188,6 +221,13 @@ mod tests {
     fn discoveryReportsFailuresAndSkipsGeneratedFiles() {
         for (input, expected) in [
             ("fn main() {}", (0, "Policy passed")),
+            ("absent", (1, "missing Cargo.toml")),
+            ("locked", (1, "cannot read workspace")),
+            (
+                "invalid",
+                (1, "Cargo.toml: expected the registered workspace"),
+            ),
+            ("nested", (1, "unregistered file Other/target/Hidden.rs")),
             ("broken", (1, "README.md: invalid link missing.md")),
             ("pipeDoc", (1, "unexpected file standards.md")),
             ("unreadable", (1, "cannot read guide")),

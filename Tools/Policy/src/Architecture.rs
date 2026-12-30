@@ -1,6 +1,6 @@
 use std::collections::BTreeSet;
 
-// Synthetic graphs exercise rings before the first product crate exists.
+// Synthetic graphs exercise rings that have no registered modules yet.
 #[allow(dead_code)]
 #[derive(Clone, Copy, PartialEq)]
 pub(crate) enum Ring {
@@ -38,6 +38,27 @@ pub(crate) fn allows(source: &Module, target: &Module) -> bool {
         }
         feature => matches!(target.ring, entities | interfaces | shared),
         composition => target.ring != composition,
+    }
+}
+
+/// Checks the root workspace against the product and tool folders in registration order.
+pub(crate) fn checkWorkspace(body: &str, graph: &[Module]) -> Result<(), String> {
+    let folders = |tools| {
+        graph
+            .iter()
+            .filter(|module| (module.ring == Ring::tooling) == tools)
+            .map(|module| module.folder)
+            .collect::<Vec<_>>()
+    };
+    let expected = format!(
+        "[workspace]\nresolver = \"3\"\nmembers = {:?}\nexclude = {:?}",
+        folders(false),
+        folders(true)
+    );
+    if body.lines().eq(expected.lines()) {
+        Ok(())
+    } else {
+        Err("Cargo.toml: expected the registered workspace".into())
     }
 }
 

@@ -1,0 +1,13 @@
+# Entities
+
+## Byte boundaries
+
+- Trap. A byte offset can be inside the buffer and still split a Unicode scalar.
+- Evidence. The first byte after the ASCII prefix in the test string starts a two-byte scalar. An empty span one byte later fails even though the end of the file is farther away.
+- Rule. Check both endpoints against the source, including empty spans.
+
+## Source revisions
+
+- Trap. A valid span can select different text after a change.
+- Evidence. The same byte range yields one accented letter in one buffer and two ASCII letters in another.
+- Rule. Retain the original buffer for the lifetime of its findings and edits.

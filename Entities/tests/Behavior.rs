@@ -1,0 +1,73 @@
+//! Public source value contracts.
+use Entities::Span;
+
+#[test]
+fn spansRejectReversedOverflowAndSplitScalars() {
+    for (start, end) in [
+        (3, 1),
+        (2, 3),
+        (1, 2),
+        (2, 2),
+        (4, 4),
+        (0, usize::MAX),
+        (usize::MAX, usize::MAX),
+    ] {
+        assert_eq!(Span::new("aé", start, end), None, "{start}..{end}");
+    }
+    let span = Span::new("aé", 1, 3).unwrap();
+    assert_eq!(span.start(), 1);
+    assert_eq!(span.end(), 3);
+    assert_eq!(span.text("aé"), Some("é"));
+    assert_eq!(span.text("éa"), None);
+    assert_eq!(span.text("ab"), None);
+    assert_eq!(span.text("abcd"), Some("bc"));
+}
+
+#[test]
+fn emptyRangesRepresentInsertionsAtEitherBoundary() {
+    for (source, offset) in [("", 0), ("🦀", 0), ("🦀", 4)] {
+        let span = Span::new(source, offset, offset).unwrap();
+        assert_eq!(
+            (span.start(), span.end(), span.text(source)),
+            (offset, offset, Some(""))
+        );
+    }
+}
+
+#[test]
+fn generatedBytePairsMatchIndependentScalarWidths() {
+    let alphabet = [
+        ("a", 1),
+        ("é", 2),
+        ("中", 3),
+        ("🦀", 4),
+        ("\u{301}", 2),
+        ("\r", 1),
+        ("\n", 1),
+        ("\0", 1),
+    ];
+    for seed in 0..64 {
+        let mut source = String::new();
+        let mut points = vec![0];
+        let mut width = 0;
+        for step in 0..12 {
+            let (part, bytes) = alphabet[(seed + step * (seed / 8 + 1)) % 8];
+            source.push_str(part);
+            width += bytes;
+            points.push(width);
+        }
+        for start in 0..=width + 1 {
+            for end in 0..=width + 1 {
+                let expected = start <= end && points.contains(&start) && points.contains(&end);
+                let span = Span::new(&source, start, end);
+                assert_eq!(span.is_some(), expected, "{seed} {start}..{end}");
+                if let Some(value) = span {
+                    assert_eq!(
+                        value.text(&source).unwrap().as_bytes(),
+                        &source.as_bytes()[start..end]
+                    );
+                }
+            }
+        }
+    }
+}
