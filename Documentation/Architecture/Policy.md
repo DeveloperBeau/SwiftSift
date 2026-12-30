@@ -41,3 +41,9 @@ Tools/Policy/tests/Policy.rs passes in-memory file sets through the same audit a
 ## Swift package output
 
 The scan skips real .build and .swiftpm directories directly under Examples/RuleLab, Examples/Airbnb, Examples/Infinum, Examples/Kodeco, Examples/Linter and Examples/Formatter. Symbolic links at these paths are rejected. Nested folders with the same names stay in scope.
+
+## User guide
+
+Policy checks the [installation guide](../Installation.md) and [DocC articles](../SwiftSift.docc/SwiftSift.md) with the other documentation.
+Only the root article accepts the two exact DocC metadata lines used to define the technology root.
+The documentation compiler validates the topic references. The archive belongs under target.

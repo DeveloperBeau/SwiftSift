@@ -1,0 +1,56 @@
+# Check Xcode targets and workspaces
+
+Send diagnostics to the build log from an opt-in Run Script build phase.
+
+## Overview
+
+### Add a target check
+
+1. Build a local copy of `sift` as described in <doc:Install>.
+2. Select the target in Xcode. Open Build Phases and add a Run Script phase.
+3. Use the default sh shell. Add the executable as the first input file and one Swift file as the second.
+4. Choose `$(SRCROOT)` as the base for each input. Append a slash and then `Tools/bin/sift` or `Sources/Flags/Defaults.swift`.
+5. Add the script below. Move the phase before Compile Sources for immediate feedback or after compilation to run later.
+
+```sh
+set -eu
+"$SCRIPT_INPUT_FILE_0" check -- "$SCRIPT_INPUT_FILE_1"
+```
+
+Use an absolute path from the build environment so Xcode can locate a file with spaces.
+Declare every input the phase reads. Keep script sandboxing enabled.
+This phase produces diagnostics only. To run it on every build, clear Based on dependency analysis for the phase.
+
+### Let warnings through
+
+The strict phase above fails when a warning remains.
+To allow status 1 while preserving a failure to run, use the following script instead.
+
+```sh
+set -eu
+result=0
+"$SCRIPT_INPUT_FILE_0" check -- "$SCRIPT_INPUT_FILE_1" || result=$?
+if [ "$result" -ne 1 ]
+then
+    exit "$result"
+fi
+```
+
+Do not suppress standard error. It carries the navigation information.
+A warning records a line and column. An unsupported token currently points Xcode to the file. Read the reported byte offset to find that token.
+Use <doc:Diagnostics> to interpret the rule ID and UTF-8 position.
+
+### Share a check across projects
+
+Use one aggregate target in the workspace.
+Add the target to the shared scheme's Build action.
+Give the phase one input for the executable and one input per selected file from both projects.
+For three sources the last command becomes the following.
+
+```sh
+"$SCRIPT_INPUT_FILE_0" check -- "$SCRIPT_INPUT_FILE_1" "$SCRIPT_INPUT_FILE_2" "$SCRIPT_INPUT_FILE_3"
+```
+
+List a shared source once. Remove duplicate target phases for those same inputs.
+Use target dependencies when a successful check must precede compilation.
+Run fixes manually outside the build to avoid changing compiler inputs mid-build.

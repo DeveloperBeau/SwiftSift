@@ -59,3 +59,9 @@
 - Trap. A broad exclusion for Swift package output also hides unregistered code.
 - Evidence. The directory double found an unregistered Rust source under Sources in a nested .build folder.
 - Rule. Exclude only real output directories at registered package roots.
+
+## Documentation directives
+
+- Trap. A DocC directive starts with the same character as an account handle.
+- Evidence. The technology root and metadata declarations in the landing page both match the private token check.
+- Rule. Accept only the two exact directive lines on that page. Scan all other text.

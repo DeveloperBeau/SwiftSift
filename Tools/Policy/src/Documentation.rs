@@ -128,7 +128,15 @@ pub(crate) fn audit(
             || name.starts_with("Documentation/") && name.ends_with(".md")
     }) {
         let text = read(page)?;
-        if isPrivate(&text) {
+        // DocC uses these two full lines to mark the article-only entry page.
+        let hasPrivateText = if page == "Documentation/SwiftSift.docc/SwiftSift.md" {
+            text.lines().any(|line| {
+                !matches!(line, "@Metadata {" | "    @TechnologyRoot") && isPrivate(line)
+            })
+        } else {
+            isPrivate(&text)
+        };
+        if hasPrivateText {
             return Err(format!("{page}: private identifier"));
         }
         let targets = links(page, &text, paths)?;

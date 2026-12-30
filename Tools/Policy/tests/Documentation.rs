@@ -252,3 +252,42 @@ fn readsEachPublicPageOnceAndStopsAtTheFirstFailure() {
         ]
     );
 }
+
+#[test]
+fn docCDirectivesOnlyBelongOnTheGuideLandingPage() {
+    let mut paths = pages();
+    let root = "Documentation/SwiftSift.docc/SwiftSift.md";
+    let article = "Documentation/SwiftSift.docc/Install.md";
+    paths.insert(root.into());
+    paths.insert(article.into());
+    let directives = "@Metadata {\n    @TechnologyRoot\n}";
+    assert_eq!(check(&paths, root, directives), Ok(()));
+    assert_eq!(
+        check(&paths, article, directives),
+        Err(format!("{article}: private identifier"))
+    );
+    for bad in [
+        "@Metadata { @person",
+        "    @TechnologyRoot @person",
+        "    @TechnologyRoot\n@person",
+        "@Metadata {\n    @TechnologyRoot\n}\n@person",
+        "    @TechnologyRoot\n[bad](file:///name)",
+    ] {
+        assert_eq!(
+            check(&paths, root, bad),
+            Err(format!("{root}: private identifier")),
+            "{bad}"
+        );
+    }
+    for index in 0..128 {
+        for prefix in ["@Metadata", "    @TechnologyRoot"] {
+            let imitation = format!("{prefix}{index}");
+            assert_eq!(
+                check(&paths, root, &imitation),
+                Err(format!("{root}: private identifier")),
+                "{imitation}"
+            );
+        }
+        assert_eq!(check(&paths, root, directives), Ok(()));
+    }
+}
