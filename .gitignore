@@ -1,3 +1,5 @@
 /AGENTS.override.md
 /.codex/rules/owner.rules
 **/target/
+/Examples/RuleLab/.build/
+/Examples/RuleLab/.swiftpm/

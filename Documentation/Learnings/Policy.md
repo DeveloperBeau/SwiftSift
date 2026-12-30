@@ -53,3 +53,9 @@
 - Trap. Reading an explicit binary declaration as part of the preceding table can grant it unrelated fields.
 - Evidence. The manifest tests add a dependency directly after the binary path. It fails there and succeeds under a fresh dependencies heading.
 - Rule. Require the two registered fields and keep the binary table separate until the next heading.
+
+## Package build directories
+
+- Trap. A broad exclusion for Swift package output also hides unregistered code.
+- Evidence. The directory double found an unregistered Rust source under Sources in a nested .build folder.
+- Rule. Exclude only real output directories at registered package roots.

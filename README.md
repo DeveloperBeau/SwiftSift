@@ -60,3 +60,8 @@ cargo run --offline --locked
 The checker reports the first violation and exits with status 1.
 It prints `Policy passed` on success.
 Run the full verification sequence in the standards before committing.
+
+## Examples
+
+[RuleLab](Examples/README.md) contains triggering Swift inputs and clean controls for 425 pinned rule entries.
+Run the offline checks with `swift test --package-path Examples/RuleLab` and `swift run --package-path Examples/RuleLab RuleLab verify`.

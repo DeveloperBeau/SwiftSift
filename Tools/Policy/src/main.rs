@@ -45,6 +45,14 @@ impl SourceReading for LocalFiles {
     }
 }
 
+fn isSwiftOutput(name: &str, kind: &Entry) -> bool {
+    matches!(kind, Entry::directory)
+        && matches!(
+            name,
+            "Examples/RuleLab/.build" | "Examples/RuleLab/.swiftpm"
+        )
+}
+
 fn inspect(source: &impl SourceReading, root: &Path) -> Result<(), String> {
     let mut files = Vec::new();
     let mut paths = std::collections::BTreeSet::new();
@@ -57,7 +65,8 @@ fn inspect(source: &impl SourceReading, root: &Path) -> Result<(), String> {
                 .to_str()
                 .ok_or("non-UTF8 path")?
                 .replace(std::path::MAIN_SEPARATOR, "/");
-            if matches!(name.as_str(), ".git" | "target")
+            if isSwiftOutput(&name, &kind)
+                || matches!(name.as_str(), ".git" | "target")
                 || name.strip_suffix("/target").is_some_and(|parent| {
                     Policy::Modules.iter().any(|module| module.folder == parent)
                 })
@@ -158,6 +167,7 @@ mod tests {
                         ),
                         (directory.join("Documentation"), Entry::directory),
                         (directory.join("Tools"), Entry::directory),
+                        (directory.join("Examples"), Entry::directory),
                         (directory.join(".git"), Entry::directory),
                     ];
                     entries
@@ -179,6 +189,26 @@ mod tests {
                             .map(|folder| (directory.join(format!("{folder}.md")), Entry::file)),
                     );
                     Ok(entries)
+                }
+                "repo/Examples" => Ok(vec![(directory.join("RuleLab"), Entry::directory)]),
+                "repo/Examples/RuleLab" => Ok(vec![
+                    (
+                        directory.join(".build"),
+                        if self.0 == "linkedOutput" {
+                            Entry::link
+                        } else {
+                            Entry::directory
+                        },
+                    ),
+                    (directory.join(".swiftpm"), Entry::directory),
+                    (directory.join("Sources"), Entry::directory),
+                ]),
+                "repo/Examples/RuleLab/Sources" if self.0 == "hiddenSource" => {
+                    Ok(vec![(directory.join(".build"), Entry::directory)])
+                }
+                "repo/Examples/RuleLab/Sources" => Ok(vec![]),
+                "repo/Examples/RuleLab/Sources/.build" => {
+                    Ok(vec![(directory.join("Hidden.rs"), Entry::file)])
                 }
                 "repo/Tools" => Ok(vec![
                     (directory.join("Policy"), Entry::directory),
@@ -275,6 +305,26 @@ mod tests {
     }
 
     #[test]
+    fn onlyRealSwiftPackageOutputDirectoriesAreSkipped() {
+        for leaf in [".build", ".swiftpm"] {
+            let output = format!("Examples/RuleLab/{leaf}");
+            assert!(isSwiftOutput(&output, &Entry::directory));
+            for kind in [Entry::file, Entry::other, Entry::link] {
+                assert!(!isSwiftOutput(&output, &kind));
+            }
+            for index in 0..=96 {
+                for name in [
+                    format!("Examples/Other{index}/{leaf}"),
+                    format!("{output}{index}"),
+                    format!("Examples/RuleLab/Source{index}/{leaf}"),
+                ] {
+                    assert!(!isSwiftOutput(&name, &Entry::directory), "{name}");
+                }
+            }
+        }
+    }
+
+    #[test]
     fn discoveryReportsFailuresAndSkipsGeneratedFiles() {
         for (input, expected) in [
             ("fn main() {}", (0, "Policy passed")),
@@ -289,6 +339,17 @@ mod tests {
             ("pipeDoc", (1, "unexpected file standards.md")),
             ("unreadable", (1, "cannot read guide")),
             ("link", (1, "unsupported link Tools/Policy/src/main.rs")),
+            (
+                "linkedOutput",
+                (1, "unsupported link Examples/RuleLab/.build"),
+            ),
+            (
+                "hiddenSource",
+                (
+                    1,
+                    "unregistered file Examples/RuleLab/Sources/.build/Hidden.rs",
+                ),
+            ),
             ("pipe", (1, "unexpected file Tools/Policy/src/main.rs")),
             ("read", (1, "cannot read")),
             ("list", (1, "cannot list")),
