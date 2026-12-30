@@ -45,13 +45,17 @@ struct AuditResult: Encodable {
             && !(item.family == "format" && item.options == ["swiftVersion": .text("6.0")])) {
             issues.append(.untestedSettings)
         }
-        if check.files[0] != source { issues.append(.checkWrote) }
-        if isSift && check.status == 2 { issues.append(.failedCheck) }
+        let changedSource = check.files[0] != source
+        let diagnosticIssue = try Self.diagnosticDifference(item, check, control)
+        // An error-level lint finding and a failed command can both exit with status 2.
+        let reportedError = expectedStatus == 2 && !changedSource && check.errors.isEmpty && diagnosticIssue == nil
+        if changedSource { issues.append(.checkWrote) }
+        if isSift && check.status == 2 && !reportedError { issues.append(.failedCheck) }
         if check.status != expectedStatus { issues.append(.checkStatus) }
         let message = Data("Source input did not pass lint check.\n".utf8)
         let expectedErrors = !control && item.family == "format" ? message : Data()
         if check.errors != expectedErrors { issues.append(.checkErrors) }
-        if let problem = try Self.diagnosticDifference(item, check, control) { issues.append(problem) }
+        if let diagnosticIssue { issues.append(diagnosticIssue) }
         if fix.status != 0 { issues.append(.fixStatus) }
         if !fix.output.isEmpty || !fix.errors.isEmpty { issues.append(.fixOutput) }
         if !item.matchesFix(fix.files[0], isControl: control) { issues.append(.correction) }

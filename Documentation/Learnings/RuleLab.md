@@ -39,8 +39,8 @@
 ## Incorrect success
 
 - Trap. An unavailable check and an error finding can share an exit code.
-- Evidence. SwiftLint returns 2 for a force cast. Sift returns 2 when it cannot check the source.
-- Rule. Record the Sift failure separately. Require the expected diagnostics and a successful execution of each step.
+- Evidence. SwiftLint returns 2 for a force cast. Sift returns 2 for an unsupported rule name. The exit code alone cannot separate them.
+- Rule. Count a native status of 2 as a reported lint error only with matching findings, an unchanged source and an empty error stream. Check each fix separately.
 
 ## Temporary paths
 

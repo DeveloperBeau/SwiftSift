@@ -38,8 +38,17 @@ Both fixes use the same rule, including the pass over the first correction.
 
 The reference formatter uses Swift 6.0 as its baseline.
 The comparison measures native behavior on that source. It does not assert that Sift has a language version switch.
+
 An analyzer or an item with extra settings receives an untestedSettings difference on both native sources.
 The audit still records each observation. A coincidental match cannot count as a matching pair.
+
+Sift returns 2 for an unsupported rule name. SwiftLint returns 2 for an error-level finding.
+RuleLab accepts status 2 as a lint error only on a trigger that expects that status.
+It checks the ordered diagnostic records and each input path.
+The source must be unchanged and the error stream must be empty.
+A control or warning with status 2 remains a failed check.
+Both fix attempts are checked separately.
+
 Tests exercise the same native name in two families, analyzer names, aliases, extra options and generated file paths.
 They interleave checks and fixes and verify both source revisions, command arguments and report fields.
 
