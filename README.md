@@ -6,7 +6,8 @@ Sift runs locally without a separate linter or formatter.
 **Current scope**
 
 The CLI supports simple bindings and repeated plain imports.
-It rejects unsupported syntax. It does not yet read the example configurations.
+It rejects unsupported syntax. Use `sift rules` to inspect native profiles.
+Check and fix still use the built-in checks. A listed name does not imply an implemented rule.
 See the [rule register](Documentation/Architecture/Rules.md) and [parser boundaries](Documentation/Architecture/Parser.md).
 
 [Installation](Documentation/Installation.md) · [Swift-DocC guide](Documentation/SwiftSift.docc/SwiftSift.md) · [Example projects](Examples/README.md)
@@ -37,6 +38,7 @@ A second fix skips the write. Sift reports repeated imports and leaves them in p
 | [Git and CI](Documentation/SwiftSift.docc/GitAndCI.md) | Check staged files, outgoing revisions or a clean checkout. Sift installs no hooks. |
 | [RuleLab](Documentation/SwiftSift.docc/RuleLab.md) | Inspect triggering sources, clean controls, diagnostics and expected edits for 425 reference entries. |
 | [Benchmarks](Documentation/SwiftSift.docc/Compatibility.md) | Compare local executables on identical source sets. Inspect timing, memory and differences. |
+| [Rule selections](Documentation/SwiftSift.docc/Profiles.md) | Run `sift rules` for defaults or `sift rules --config Examples/Airbnb/.swiftsift.toml` for a profile. |
 | [Style examples](Examples/README.md) | Open Swift packages for Airbnb, Kodeco, Infinum and the two tools' own styles. |
 
 Warnings and errors go to standard error.

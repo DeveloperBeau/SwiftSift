@@ -8,10 +8,20 @@ CLI is the composition root. It builds the local reader and writer, Swift inspec
 | --- | --- |
 | `check [--] <file>...` | Report findings in the original source. Never write. |
 | `fix [--] <file>...` | Publish verified changes and report remaining findings in the result. |
+| `rules [--config <file>]` | List native rule selections and shared preferences without checking source files. |
 | `-h` or `--help` | Print usage to standard output. |
 | `--version` | Print the program name and package version to standard output. |
 
 Supply at least one explicit path to check or fix. The optional marker has to be the first argument after the command. It makes every later argument a path, including a second marker. A dash at the start of a path requires the marker. Input must be UTF-8. Empty paths and control characters fail before any read. Sift keeps the first occurrence of each distinct spelling. It does not normalize paths, expand directories or identify aliases.
+
+## Rule lists
+
+The rules command accepts no source paths. With no option it reads no files.
+The config option requires one explicit UTF-8 path that does not start with a dash.
+The command reads that profile through SourceReading and passes its text to [Preferences](Preferences.md).
+It prints one family and name per line in lint, analyze and format order.
+Preference lines follow the selected names. Output is flushed before success.
+Tests interleave a missing profile, a valid mixed selection, an unknown name and the valid selection again.
 
 ## Data flow
 
@@ -22,9 +32,9 @@ Supply at least one explicit path to check or fix. The optional marker has to be
 
 | Exit status | Meaning |
 | --- | --- |
-| 0 | No remaining findings, help or version |
+| 0 | No remaining findings, a successful rule list, help or version |
 | 1 | At least one remaining finding and no errors |
-| 2 | Invalid usage, a file or analysis error, failed publication or failed output |
+| 2 | Invalid usage or configuration, a file or analysis error, failed publication or failed output |
 
 Each path gets its own SwiftInspector. Its first inspection records a scanner or parser error location for the input. The inspector keeps the location locally because both job interfaces return error text. A candidate failure cannot set it. Position uses the same byte counting for errors and warnings. File access and publication errors have no source position.
 

@@ -4,6 +4,7 @@
 - [Domain](Domain.md) records source and replacement invariants.
 - [Lexer](Lexer.md) records delimiters, Unicode and error offsets.
 - [Parser](Parser.md) covers assignment gaps, conditional order, open directives and complete source ranges.
+- [Preferences](Preferences.md) records the difference between inherited and explicit rules.
 - [Rules](Rules.md) records assignment and import boundaries.
 - [EditSafety](EditSafety.md) records stale findings and verification traps.
 - [LocalFiles](LocalFiles.md) records stale sources and safe cleanup.

@@ -25,4 +25,5 @@ Fix = { path = "../Fix" }
 Lexer = { path = "../Lexer" }
 LocalFiles = { path = "../LocalFiles" }
 Parser = { path = "../Parser" }
+Preferences = { path = "../Preferences" }
 Rules = { path = "../Rules" }

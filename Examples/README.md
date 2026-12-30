@@ -117,7 +117,8 @@ swift test --package-path Examples/Formatter
 Each package has a library in Sources and a comparison target in Violations.
 Both versions of the inventory query run against the same inputs.
 The tests check the behavior of the Swift code. The translated settings are reference examples.
-The current sift command does not load them. It has no dependency on the original configurations.
+From the repository root, run `sift rules --config Examples/Airbnb/.swiftsift.toml` to list a profile.
+The list command reads the native translation. It does not apply the selected checks to Swift files.
 
 | Profile | Published settings used for translation | Example difference |
 | --- | --- | --- |

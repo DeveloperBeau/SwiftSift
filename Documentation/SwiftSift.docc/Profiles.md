@@ -21,7 +21,43 @@ The tests check that both versions agree on empty lists, empty strings and nonem
 
 Each package has a `.swiftsift.toml` example.
 These settings are translations. Building a package does not lint it.
-The current CLI does not load these files.
+
+### Inspect a native selection
+
+Run the following commands from the repository root after <doc:Install>.
+
+```sh
+./target/release/sift rules
+./target/release/sift rules --config Examples/Kodeco/.swiftsift.toml
+```
+
+The first command uses the built-in selections. It does not search for a file.
+The second reads only the supplied profile.
+Look for lines such as `lint/emptyCount` and `analyze/unusedImport`.
+A successful listing returns 0. An unreadable file, bad selection or unsupported syntax returns 2.
+The list shows configuration choices. The check and fix commands still use their built-in checks.
+
+The default selection includes 101 lint checks and 112 formatting rules.
+Each omitted family inherits the corresponding SwiftLint 0.65.1 or SwiftFormat 0.64.8 selection.
+An analyzer requires explicit selection.
+
+When the two defaults disagree on collection commas or multiline braces, Sift lists the lint rule first in a preference line.
+An explicit list outranks an inherited selection. An explicit style setting outranks either list.
+The lint style wins a tie. A preference only applies where both rules address the same decision.
+
+For example, use this file to give the formatter a specific preference for collections.
+
+```toml
+schema = 1
+
+[format.settings]
+trailingCommas = "collections-only"
+```
+
+The report includes `prefer trailingCommas over trailingComma`.
+The list command does not evaluate custom patterns, match paths or validate unrelated option values.
+Use UTF-8 with simple tables, strings, decimal integers, booleans, arrays and inline tables.
+The reader accepts up to one MiB of configuration text.
 
 ### Translate a selection
 

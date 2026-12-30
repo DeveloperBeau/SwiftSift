@@ -16,6 +16,7 @@ use Fix::FixJob;
 use Lexer::Lexer;
 use Options::Arguments;
 use Parser::Parser;
+use Preferences::Selection;
 use Rules::Rules;
 use Swift::SwiftInspector;
 use Verification::Verifier;
@@ -51,6 +52,7 @@ fn execute(
             output.flush()?;
             return Ok(0);
         }
+        Ok(Arguments::rules(path)) => return listRules(path, reader, output, diagnostics),
         Ok(Arguments::check(paths)) => (false, paths),
         Ok(Arguments::fix(paths)) => (true, paths),
         Err(reason) => {
@@ -101,4 +103,36 @@ fn execute(
         status = status.max(fileStatus);
     }
     Ok(status)
+}
+
+fn listRules(
+    path: Option<String>,
+    reader: &dyn SourceReading,
+    output: &mut dyn Write,
+    diagnostics: &mut dyn Write,
+) -> std::io::Result<u8> {
+    let document = path.as_deref().map(|name| reader.read(name)).transpose();
+    let selection = match document.and_then(|text| Selection::resolve(text.as_deref())) {
+        Ok(selection) => selection,
+        Err(reason) => {
+            let label = path.as_deref().unwrap_or("sift");
+            writeln!(diagnostics, "{label}: error: {reason}")?;
+            diagnostics.flush()?;
+            return Ok(2);
+        }
+    };
+    for (family, names) in [
+        ("lint", selection.lint()),
+        ("analyze", selection.analyze()),
+        ("format", selection.format()),
+    ] {
+        for name in names {
+            writeln!(output, "{family}/{name}")?;
+        }
+    }
+    for (preferred, fallback) in selection.preferences() {
+        writeln!(output, "prefer {preferred} over {fallback}")?;
+    }
+    output.flush()?;
+    Ok(0)
 }

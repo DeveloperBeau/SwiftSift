@@ -1168,6 +1168,13 @@ fn toolingIsLocalAndCannotEnterProducts() {
     assert!(entities.ring == Ring::entities);
     assert_eq!(entities.folder, "Entities");
     assert_eq!(entities.name, "Entities");
+    let registered = &Policy::Modules[12];
+    assert_eq!(
+        (registered.name, registered.folder),
+        ("Preferences", "Preferences")
+    );
+    assert!(registered.ring == Ring::domain);
+    assert_eq!(registered.implements, &[] as &[&str]);
     let registered = &Policy::Modules[11];
     assert_eq!((registered.name, registered.folder), ("CLI", "CLI"));
     assert!(registered.ring == Ring::composition);

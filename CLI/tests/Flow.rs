@@ -511,3 +511,144 @@ fn aDeepDirectiveErrorPointsToTheRejectedOpeningAndPreservesTheNextWarning() {
     assert_eq!(files.contents("Deep.swift"), deep);
     assert_eq!(files.contents("Next.swift"), "// π\r\n\tlet x=2");
 }
+
+#[test]
+fn listingReadsOneProfileAndReportsSelectionsBeforeCheckingAnySwiftFiles() {
+    let valid = concat!(
+        "schema=1\n[lint]\nrules=['todo','trailingComma','emptyCount']\n",
+        "analyze=['unusedImport']\n[format]\nrules=['trailingCommas','indent']\n",
+        "[format.settings]\ntrailingCommas='collections-only'\n"
+    );
+    let invalid = "schema=1\n[lint]\nrules=['todo','typo']";
+    let files = Files::new(&[("Style π", valid), ("Broken", invalid)], None);
+    let exact = concat!(
+        "lint/emptyCount\nlint/todo\nlint/trailingComma\nanalyze/unusedImport\n",
+        "format/indent\nformat/trailingCommas\nprefer trailingCommas over trailingComma\n"
+    );
+    for (name, status, report, error) in [
+        ("Missing", 2, "", "Missing: error: Missing\n"),
+        ("Style π", 0, exact, ""),
+        ("Broken", 2, "", "Broken: error: Unknown lint rule typo.\n"),
+        ("Style π", 0, exact, ""),
+    ] {
+        let mut output = Vec::new();
+        let mut diagnostics = Vec::new();
+        let result = CLI::run(
+            ["rules".into(), "--config".into(), name.into()],
+            &files,
+            &files,
+            &mut output,
+            &mut diagnostics,
+        );
+        assert_eq!(result, status);
+        assert_eq!(output, report.as_bytes());
+        assert_eq!(diagnostics, error.as_bytes());
+        assert_eq!(files.calls(), [format!("read {name}")]);
+        assert_eq!(files.contents("Style π"), valid);
+        assert_eq!(files.contents("Broken"), invalid);
+    }
+}
+
+#[test]
+fn malformedSelectionArgumentsStopBeforeConfigurationAccess() {
+    let files = Files::new(&[("Style", "schema=1"), ("-file", "schema=1")], None);
+    for invalid in [
+        vec!["rules", "--config", "Style", "other"],
+        vec!["rules", "--config", "-file"],
+        vec!["rules", "wrong", "Style"],
+        vec!["rules", "--config", ""],
+        vec!["rules", "--config", "bad\rpath"],
+    ] {
+        let mut out = Vec::new();
+        let mut errors = Vec::new();
+        let status = CLI::run(
+            invalid.into_iter().map(OsString::from),
+            &files,
+            &files,
+            &mut out,
+            &mut errors,
+        );
+        assert_eq!(status, 2);
+        assert!(out.is_empty());
+        assert!(errors.starts_with(b"sift: error: Expected "));
+        assert!(files.calls().is_empty());
+    }
+}
+
+#[test]
+fn configurationFailuresFlushOnceAndNeverWriteASelection() {
+    use std::io::{self, Write};
+
+    struct Buffer {
+        bytes: Vec<u8>,
+        sent: Vec<u8>,
+        flushes: usize,
+        refusesWrite: bool,
+        refusesFlush: bool,
+    }
+
+    impl Write for Buffer {
+        fn write(&mut self, bytes: &[u8]) -> io::Result<usize> {
+            if self.refusesWrite {
+                return Err(io::ErrorKind::BrokenPipe.into());
+            }
+            self.bytes.extend_from_slice(bytes);
+            Ok(bytes.len())
+        }
+
+        fn flush(&mut self) -> io::Result<()> {
+            self.flushes += 1;
+            if self.refusesFlush {
+                return Err(io::ErrorKind::BrokenPipe.into());
+            }
+            self.sent.append(&mut self.bytes);
+            Ok(())
+        }
+    }
+
+    let files = Files::new(&[("Bad", "schema=1\n[lint]\nrules=['open\n")], None);
+    for (name, expected) in [
+        ("Bad", "Bad: error: Unterminated string at line 3.\n"),
+        ("Missing", "Missing: error: Missing\n"),
+    ] {
+        for (refusesWrite, refusesFlush) in [(false, false), (true, false), (false, true)] {
+            let mut log = Buffer {
+                bytes: vec![],
+                sent: vec![],
+                flushes: 0,
+                refusesWrite,
+                refusesFlush,
+            };
+            let mut out = Vec::new();
+            assert_eq!(
+                CLI::run(
+                    ["rules".into(), "--config".into(), name.into()],
+                    &files,
+                    &files,
+                    &mut out,
+                    &mut log
+                ),
+                2
+            );
+            assert!(out.is_empty());
+            assert_eq!(log.flushes, usize::from(!refusesWrite));
+            assert_eq!(
+                log.sent,
+                if refusesWrite || refusesFlush {
+                    b"".as_slice()
+                } else {
+                    expected.as_bytes()
+                }
+            );
+            assert_eq!(
+                log.bytes,
+                if refusesFlush {
+                    expected.as_bytes()
+                } else {
+                    b"".as_slice()
+                }
+            );
+            assert_eq!(files.calls(), [format!("read {name}")]);
+        }
+    }
+}
