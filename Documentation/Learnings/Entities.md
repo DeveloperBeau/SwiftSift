@@ -17,3 +17,9 @@
 - Trap. Removing conditional imports can join two unrelated blocks.
 - Evidence. The statement flow test retains a boundary even though the boundary has no source range.
 - Rule. Pass an explicit boundary between unconditional regions.
+
+## Shared replacement spelling
+
+- Trap. A verifier and a producer can disagree about the allowed replacement.
+- Evidence. The separator test fixes both the rule ID and the canonical spelling at their shared boundary.
+- Rule. Keep both values with the separator and compare them with literal expectations in tests.

@@ -7,6 +7,17 @@ pub struct AssignmentSeparator {
 }
 
 impl AssignmentSeparator {
+    /// The rule identifier shared by findings, proposals and verification.
+    pub const RuleID: &'static str = "assignmentSpacing";
+
+    /// The one allowed replacement for the entire separator.
+    pub const Canonical: &'static str = " = ";
+
+    /// Reports whether the source contains the canonical spelling at this range.
+    pub fn isCanonical(self, source: &str) -> bool {
+        self.span().text(source) == Some(Self::Canonical)
+    }
+
     /// Returns a separator when a sign has gaps on both sides or no gap on either side.
     pub fn new(source: &str, span: Span) -> Option<Self> {
         let (left, right) = span.text(source)?.split_once('=')?;
