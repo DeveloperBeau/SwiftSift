@@ -3,6 +3,21 @@
 version = 4
 
 [[package]]
+name = "CLI"
+version = "0.1.0"
+dependencies = [
+ "Check",
+ "Domain",
+ "EditSafety",
+ "Entities",
+ "Fix",
+ "Lexer",
+ "LocalFiles",
+ "Parser",
+ "Rules",
+]
+
+[[package]]
 name = "Check"
 version = "0.1.0"
 dependencies = [

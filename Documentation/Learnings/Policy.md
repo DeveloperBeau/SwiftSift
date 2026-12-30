@@ -47,3 +47,9 @@
 - Trap. A word elsewhere on the page can hide a missing register entry.
 - Evidence. Moving ID to a later section left the page vocabulary unchanged. The register test rejected that page.
 - Rule. Compare only the register section with the spellings from Naming.
+
+## Binary target scope
+
+- Trap. Reading an explicit binary declaration as part of the preceding table can grant it unrelated fields.
+- Evidence. The manifest tests add a dependency directly after the binary path. It fails there and succeeds under a fresh dependencies heading.
+- Rule. Require the two registered fields and keep the binary table separate until the next heading.

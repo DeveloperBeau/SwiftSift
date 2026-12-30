@@ -71,11 +71,25 @@ pub(crate) fn dependencies<'a>(
     let mut section = "";
     let mut named = false;
     let mut declared = BTreeSet::new();
-    for line in body
+    let isCommand =
+        source.name == "CLI" && source.folder == "CLI" && source.ring == Ring::composition;
+    let mut hasBinary = false;
+    let mut disablesDiscovery = false;
+    let mut lines = body
         .lines()
         .map(str::trim)
-        .filter(|line| !line.is_empty() && !line.starts_with('#'))
-    {
+        .filter(|line| !line.is_empty() && !line.starts_with('#'));
+    while let Some(line) = lines.next() {
+        if isCommand && line == "[[bin]]" && !hasBinary {
+            if lines.next() != Some(r#"name = "sift""#)
+                || lines.next() != Some(r#"path = "src/main.rs""#)
+            {
+                return Err("expected the sift binary at src/main.rs".into());
+            }
+            section = line;
+            hasBinary = true;
+            continue;
+        }
         if line.starts_with('[') {
             if !matches!(
                 line,
@@ -95,6 +109,9 @@ pub(crate) fn dependencies<'a>(
         match section {
             "[package]" => match key {
                 "name" if value == format!("{:?}", source.name) => named = true,
+                "autobins" if isCommand && !disablesDiscovery && value == "false" => {
+                    disablesDiscovery = true
+                }
                 "version" | "edition" | "publish" => (),
                 _ => return Err(format!("unexpected package field {key}")),
             },
@@ -129,6 +146,9 @@ pub(crate) fn dependencies<'a>(
     }
     if !named {
         return Err("missing package name".into());
+    }
+    if isCommand && (!hasBinary || !disablesDiscovery) {
+        return Err("declare only the sift binary and disable automatic discovery".into());
     }
     Ok(declared)
 }

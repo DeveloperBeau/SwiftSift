@@ -1168,6 +1168,10 @@ fn toolingIsLocalAndCannotEnterProducts() {
     assert!(entities.ring == Ring::entities);
     assert_eq!(entities.folder, "Entities");
     assert_eq!(entities.name, "Entities");
+    let registered = &Policy::Modules[11];
+    assert_eq!((registered.name, registered.folder), ("CLI", "CLI"));
+    assert!(registered.ring == Ring::composition);
+    assert_eq!(registered.implements, &[] as &[&str]);
     let registered = &Policy::Modules[10];
     assert_eq!((registered.name, registered.folder), ("Fix", "Fix"));
     assert!(registered.ring == Ring::feature);
@@ -2668,6 +2672,103 @@ fn rangeAlternativesCannotCaptureOuterCommas() {
             checkClosurePair(&format!(
                 "fn read() {{ match o {{ Some(0) => 1 + {value} + h(|BadName| BadName), | None | Some(_) => 0 }} }}"
             ));
+        }
+    }
+}
+
+#[test]
+fn onlyTheRegisteredCommandMayExposeOneNamedBinary() {
+    use Architecture::Ring;
+    let command = module("CLI", Ring::composition);
+    let package = "[package]\nname = \"CLI\"\nautobins = false";
+    let binary = "[[bin]]\nname = \"sift\"\npath = \"src/main.rs\"";
+    let manifest = format!("{package}\n{binary}");
+    let check = |body: &str| Architecture::dependencies(body, &command, &Policy::Modules);
+    for body in [
+        &manifest,
+        &manifest.replace('\n', "\r\n"),
+        &manifest.replace('\n', "\n# comment\n\n  "),
+    ] {
+        assert!(check(body).unwrap().is_empty());
+    }
+    let edge = "Check = { path = \"../Check\" }";
+    assert_eq!(
+        check(&format!("{manifest}\n[dependencies]\n{edge}")).unwrap(),
+        std::collections::BTreeSet::from(["Check"])
+    );
+    for body in [
+        package.to_owned(),
+        manifest.replace("autobins = false", ""),
+        manifest.replace("autobins = false", "autobins = true"),
+        manifest.replace("autobins = false", "autobins = false\nautobins = false"),
+        manifest.replace("[[bin]]", "[[example]]"),
+        manifest.replace("[[bin]]", "[bin]"),
+        manifest.replace("[[bin]]", "[[bench]]"),
+        manifest.replace("name = \"sift\"", "program = \"sift\""),
+        manifest.replace("path = \"src/main.rs\"", "entry = \"src/main.rs\""),
+        format!("{manifest}\n{binary}"),
+        format!("{manifest}\n{edge}"),
+        format!("{manifest}\nrequired-features = []"),
+        format!("{manifest}\nname = \"other\""),
+        format!("{package}\n[[bin]]"),
+        format!("{package}\n[[bin]]\nname = \"sift\""),
+        format!("{package}\n[[bin]]\npath = \"src/main.rs\"\nname = \"sift\""),
+        format!("{package}\n[dependencies]\n{binary}\n{edge}"),
+    ] {
+        assert!(check(&body).is_err(), "{body}");
+    }
+    for other in [
+        module("CLI", Ring::feature),
+        Architecture::Module {
+            folder: "Other",
+            ..module("CLI", Ring::composition)
+        },
+        Architecture::Module {
+            folder: "CLI",
+            ..module("Other", Ring::composition)
+        },
+    ] {
+        let body = manifest.replace("\"CLI\"", &format!("{:?}", other.name));
+        let bare = package.replace("\"CLI\"", &format!("{:?}", other.name));
+        assert!(Architecture::dependencies(&bare, &other, &Policy::Modules).is_err());
+        assert!(Architecture::dependencies(&body, &other, &Policy::Modules).is_err());
+        assert!(
+            Architecture::dependencies(
+                &body.replace("autobins = false", ""),
+                &other,
+                &Policy::Modules
+            )
+            .is_err()
+        );
+    }
+}
+
+#[test]
+fn generatedBinaryNamesAndPathsMustMatchExactly() {
+    let command = module("CLI", Architecture::Ring::composition);
+    for (name, path) in [
+        ("sift", "src/main.rs"),
+        ("sift", "../src/main.rs"),
+        ("Sift", "src/main.rs"),
+    ] {
+        for count in 0..=48 {
+            for isName in [false, true] {
+                let suffix = "x".repeat(count);
+                let (program, entry) = if isName {
+                    (format!("{name}{suffix}"), path.to_owned())
+                } else {
+                    (name.to_owned(), format!("{path}{suffix}"))
+                };
+                let body = format!(
+                    "[package]\nname = \"CLI\"\nautobins = false\n[[bin]]\nname = \"{program}\"\npath = \"{entry}\""
+                );
+                let expected = count == 0 && name == "sift" && path == "src/main.rs";
+                assert_eq!(
+                    Architecture::dependencies(&body, &command, &Policy::Modules).is_ok(),
+                    expected,
+                    "{body}"
+                );
+            }
         }
     }
 }

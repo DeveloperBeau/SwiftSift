@@ -1,0 +1,28 @@
+[package]
+name = "CLI"
+version = "0.1.0"
+edition = "2024"
+publish = false
+autobins = false
+
+[[bin]]
+name = "sift"
+path = "src/main.rs"
+
+[lints.rust]
+non_snake_case = "allow"
+non_upper_case_globals = "allow"
+non_camel_case_types = "allow"
+unsafe_code = "forbid"
+missing_docs = "deny"
+
+[dependencies]
+Check = { path = "../Check" }
+Domain = { path = "../Domain" }
+EditSafety = { path = "../EditSafety" }
+Entities = { path = "../Entities" }
+Fix = { path = "../Fix" }
+Lexer = { path = "../Lexer" }
+LocalFiles = { path = "../LocalFiles" }
+Parser = { path = "../Parser" }
+Rules = { path = "../Rules" }
