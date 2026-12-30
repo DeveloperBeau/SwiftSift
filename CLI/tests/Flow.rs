@@ -198,18 +198,27 @@ fn malformedSuffixesCannotPublishAnEarlierProposal() {
     for (input, message) in [
         (
             "let a=1\nlet b=",
-            "Unsupported or malformed statement at byte 8",
+            "2:1: error: Unsupported or malformed statement at byte 8",
         ),
-        ("let a=1\n#if DEBUG\nlet b=2", "Missing #endif"),
-        ("let a=1\n/*", "Unterminated block comment at byte 8"),
-        ("let a=1\nlet b=\"", "Unterminated string at byte 14"),
-        ("let a=1\nlet b=3==2", "Unsupported token at byte 15"),
+        ("let a=1\n#if DEBUG\nlet b=2", "2:1: error: Missing #endif"),
+        (
+            "let a=1\n/*",
+            "2:1: error: Unterminated block comment at byte 8",
+        ),
+        (
+            "let a=1\nlet b=\"",
+            "2:7: error: Unterminated string at byte 14",
+        ),
+        (
+            "let a=1\nlet b=3==2",
+            "2:8: error: Unsupported token at byte 15",
+        ),
     ] {
         let files = Files::new(&[("Bad.swift", input)], None);
         for mode in ["check", "fix"] {
             assert_eq!(
                 files.run(&[mode, "Bad.swift"]),
-                (2, format!("Bad.swift: error: {message}\n"))
+                (2, format!("Bad.swift:{message}\n"))
             );
             assert_eq!(files.calls(), ["read Bad.swift"]);
             assert_eq!(files.contents("Bad.swift"), input);
@@ -408,4 +417,97 @@ fn partialOutputWritesPreserveCompleteDiagnosticsAndFlushBeforeTheNextFile() {
         ]
     );
     assert_eq!(files.calls(), ["read 🍏.swift", "read A"]);
+}
+
+#[test]
+fn interleavedErrorsUseOriginalByteColumnsAndNeverReuseAPreviousPosition() {
+    for ending in ["\r", "\n", "\r\n"] {
+        for (name, column) in [("x", 7), ("π", 8), ("💡", 10)] {
+            for width in 0..=16 {
+                let indent = "\t".repeat(width);
+                let first = format!("// π{ending}");
+                let bad = format!("{first}{indent}let {name}=\"");
+                let offset = first.len() + width + column - 1;
+                let expected = format!(
+                    "Sample π.swift:2:{}: error: Unterminated string at byte {offset}\nMissing: error: Missing\n",
+                    column + width
+                );
+                for mode in ["check", "fix"] {
+                    let files =
+                        Files::new(&[("Sample π.swift", &bad), ("Good", "let a = 1")], None);
+                    assert_eq!(
+                        files.run(&[mode, "Sample π.swift", "Missing", "Good"]),
+                        (2, expected.clone())
+                    );
+                    assert_eq!(
+                        files.calls(),
+                        ["read Sample π.swift", "read Missing", "read Good"]
+                    );
+                    assert_eq!(files.contents("Sample π.swift"), bad);
+                    assert_eq!(files.run(&[mode, "Good"]), (0, String::new()));
+                    assert_eq!(files.calls(), ["read Good"]);
+                }
+            }
+        }
+    }
+}
+
+#[test]
+fn malformedStatementsAndUnmatchedConditionsIdentifyTheirOpeningFragments() {
+    for (input, message) in [
+        ("  #if DEBUG\nlet x=1", "1:3: error: Missing #endif"),
+        (
+            "#if OUTER\r\n\t#if INNER\r\n#else\n",
+            "2:2: error: Missing #endif",
+        ),
+        (
+            "#if OUTER\n  #if INNER\n#endif\n",
+            "1:1: error: Missing #endif",
+        ),
+        (
+            "// safe\n  import",
+            "2:3: error: Unsupported or malformed statement at byte 10",
+        ),
+        (
+            "\u{feff}\t/*",
+            "1:5: error: Unterminated block comment at byte 4",
+        ),
+        (
+            "// π\r\n\tlet name = ",
+            "2:2: error: Unsupported or malformed statement at byte 8",
+        ),
+        (
+            "let a=1\nlet b=3==2",
+            "2:8: error: Unsupported token at byte 15",
+        ),
+    ] {
+        for mode in ["check", "fix"] {
+            let files = Files::new(&[("S.swift", input)], None);
+            assert_eq!(
+                files.run(&[mode, "S.swift"]),
+                (2, format!("S.swift:{message}\n"))
+            );
+            assert_eq!(files.calls(), ["read S.swift"]);
+            assert_eq!(files.contents("S.swift"), input);
+        }
+    }
+}
+
+#[test]
+fn aDeepDirectiveErrorPointsToTheRejectedOpeningAndPreservesTheNextWarning() {
+    let deep = "#if A\n".repeat(256);
+    let files = Files::new(
+        &[("Deep.swift", &deep), ("Next.swift", "// π\r\n\tlet x=2")],
+        None,
+    );
+    assert_eq!(
+        files.run(&["check", "Deep.swift", "Next.swift"]),
+        (2, concat!(
+            "Deep.swift:256:1: error: Conditional nesting limit at byte 1530\n",
+            "Next.swift:2:7: warning: Use one space on each side of the assignment sign. [assignmentSpacing]\n"
+        ).into())
+    );
+    assert_eq!(files.calls(), ["read Deep.swift", "read Next.swift"]);
+    assert_eq!(files.contents("Deep.swift"), deep);
+    assert_eq!(files.contents("Next.swift"), "// π\r\n\tlet x=2");
 }

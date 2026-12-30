@@ -1,6 +1,6 @@
 use crate::Fragments::Fragment;
 use crate::Grammar::Scope;
-use Entities::{Statement, Token, TokenKind};
+use Entities::{Statement, SyntaxFailure, Token, TokenKind};
 
 /// A parser for unconditional imports and simple bindings.
 pub struct Parser;
@@ -8,6 +8,11 @@ pub struct Parser;
 impl Parser {
     /// Parses all tokens from one successful scan of this source or rejects the whole revision.
     pub fn statements(&self, source: &str, tokens: &[Token]) -> Result<Vec<Statement>, String> {
+        self.parse(source, tokens).map_err(|failure| failure.reason)
+    }
+
+    /// Parses the source while retaining the position of any malformed input.
+    pub fn parse(&self, source: &str, tokens: &[Token]) -> Result<Vec<Statement>, SyntaxFailure> {
         let mut scope = Scope::default();
         let mut line = Vec::with_capacity(4);
         let mut offset = 0;
@@ -16,9 +21,9 @@ impl Parser {
             let text = span
                 .text(source)
                 .filter(|text| !text.is_empty() && span.start() == offset)
-                .ok_or_else(|| format!("Invalid token range at byte {offset}"))?;
+                .ok_or_else(|| SyntaxFailure::at("Invalid token range", offset))?;
             if text.contains('\0') {
-                return Err(format!("Null byte in token at byte {offset}"));
+                return Err(SyntaxFailure::at("Null byte in token", offset));
             }
             match token.kind {
                 TokenKind::unknown if offset == 0 && text == "\u{feff}" => (),
@@ -39,12 +44,12 @@ impl Parser {
                         span,
                     });
                 }
-                _ => return Err(format!("Unsupported token at byte {offset}")),
+                _ => return Err(SyntaxFailure::at("Unsupported token", offset)),
             }
             offset = span.end();
         }
         if offset != source.len() {
-            return Err(format!("Incomplete token stream at byte {offset}"));
+            return Err(SyntaxFailure::at("Incomplete token stream", offset));
         }
         scope.parse(source, &line)?;
         scope.finish()

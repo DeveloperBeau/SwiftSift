@@ -33,8 +33,23 @@ It does not prove whether an import is required.
 | 2 | Usage, analysis, file access or output failed | Treat the check as incomplete |
 
 The highest status wins across the batch. Findings and errors use standard error.
-An unsupported token can include a source byte offset.
-That offset is not a one-based line and column.
+
+### Locate an error
+
+A syntax error gives a one-based line and UTF-8 byte column in the original file.
+The message may also include a zero-based byte offset from the start of the file.
+A missing `#endif` points to the innermost unmatched `#if`.
+
+For example, the second line of this file has an unterminated string.
+
+```swift
+let a=1
+let b="
+```
+
+The command reports `Bad.swift:2:7: error: Unterminated string at byte 14` for a file named `Bad.swift` with LF line endings.
+It leaves both lines unchanged in fix mode.
+A file access error or failed edit verification identifies the file without a line or column.
 Fix a file access error before retrying. Do not treat an unsupported file as clean.
 
 ### Choose compatible source

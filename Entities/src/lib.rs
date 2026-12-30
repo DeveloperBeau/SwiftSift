@@ -5,6 +5,8 @@ mod Analyses;
 mod Changes;
 #[path = "Finding.rs"]
 mod Diagnostics;
+#[path = "SyntaxFailure.rs"]
+mod Failures;
 #[path = "Inspection.rs"]
 mod Inspections;
 #[path = "TokenKind.rs"]
@@ -23,6 +25,7 @@ mod Tokens;
 pub use crate::Analyses::Analysis;
 pub use crate::Changes::Edit;
 pub use crate::Diagnostics::Finding;
+pub use crate::Failures::SyntaxFailure;
 pub use crate::Inspections::Inspection;
 pub use crate::Kinds::TokenKind;
 pub use crate::Locations::Span;

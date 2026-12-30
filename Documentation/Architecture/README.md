@@ -1,15 +1,15 @@
 # Architecture
 
-- [Entities](Entities.md) is current. It covers source offsets and check results.
+- [Entities](Entities.md) is current. It covers source offsets, syntax failures and check results.
 - [Domain](Domain.md) is current. It covers source reading, analysis and guarded replacement.
-- [Lexer](Lexer.md) is current. It covers Swift token boundaries and source preservation.
-- [Parser](Parser.md) is current. It covers top-level declarations and conditional boundaries.
+- [Lexer](Lexer.md) is current. It covers Swift token boundaries, error offsets and source preservation.
+- [Parser](Parser.md) is current. It covers top-level declarations and conditional positions.
 - [Rules](Rules.md) is current. It includes the rule register and finding ranges.
 - [EditSafety](EditSafety.md) is current. It covers revision validation and stable edits.
 - [LocalFiles](LocalFiles.md) is current. It covers guarded source reads and replacements.
 - [Check](Check.md) is current. It covers read-only checks.
 - [Fix](Fix.md) is current. It covers verified per-file publication.
-- [CLI](CLI.md) is current. It covers the sift command, statuses and diagnostics.
+- [CLI](CLI.md) is current. It covers the sift command, statuses and diagnostic positions.
 - [Policy](Policy.md) is current. It covers Rust checks, documentation links and registers.
 - [RustSyntax](RustSyntax.md) is current. It covers the local Rust syntax visitor.
 - [RuleLab](RuleLab.md) is current. It covers the Swift fixture catalog, process audits, benchmarks and comparator.

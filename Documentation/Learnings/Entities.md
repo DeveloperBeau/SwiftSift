@@ -35,3 +35,9 @@
 - Trap. A scanner can group more whitespace than a statement accepts.
 - Evidence. The parser rejects a vertical tab and a form feed even when classified as whitespace.
 - Rule. Share the set of plain whitespace bytes between the parser and edit verification.
+
+## Values and diagnostic text
+
+- Trap. A message may contain a second byte index or none at all.
+- Evidence. The failure test gives the reason its own byte number. A missing conditional terminator names no byte in its explanation.
+- Rule. Pass a separate offset with the reason. Never recover coordinates from a message.

@@ -1,5 +1,5 @@
 use crate::{Characters, Strings};
-use Entities::{Span, Token, TokenKind};
+use Entities::{Span, SyntaxFailure, Token, TokenKind};
 
 /// A lossless scanner for Swift source.
 pub struct Lexer;
@@ -7,15 +7,23 @@ pub struct Lexer;
 impl Lexer {
     /// Returns contiguous source ranges or a diagnostic at the start of an ambiguous token.
     pub fn tokens(&self, source: &str) -> Result<Vec<Token>, String> {
+        self.scan(source).map_err(|failure| failure.reason)
+    }
+
+    /// Scans the entire source and keeps the byte position of a failure.
+    pub fn scan(&self, source: &str) -> Result<Vec<Token>, SyntaxFailure> {
         let mut tokens = Vec::new();
         let mut offset = 0;
         let mut isAttached = false;
         while offset < source.len() {
             let isFirst = offset == 0 || offset == 3 && source.starts_with('\u{feff}');
             let (kind, width) = fragment(&source[offset..], isAttached, isFirst)
-                .map_err(|reason| format!("{reason} at byte {offset}"))?;
+                .map_err(|reason| SyntaxFailure::at(reason, offset))?;
             let end = offset + width;
-            let span = Span::new(source, offset, end).ok_or("Invalid token boundary")?;
+            let span = Span::new(source, offset, end).ok_or_else(|| SyntaxFailure {
+                reason: "Invalid token boundary".into(),
+                offset,
+            })?;
             tokens.push(Token { kind, span });
             let spelling = &source[offset..end];
             isAttached = match kind {

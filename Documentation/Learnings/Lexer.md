@@ -41,3 +41,9 @@
 - Trap. A star followed by a slash resembles a stray comment terminator.
 - Evidence. Swift accepts multiplication immediately before a line or block comment.
 - Rule. Check for a comment opener at the slash before reporting an unexpected terminator.
+
+## Errors after trivia
+
+- Trap. Discarding a failed token stream loses the length of the accepted prefix.
+- Evidence. An unclosed comment after a line comment with an emoji and CRLF starts at byte eight.
+- Rule. Keep the start of the fragment before scanning it. Return that byte index on failure.

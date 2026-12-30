@@ -366,3 +366,58 @@ fn onlyAnInitialScriptHeaderIsTrivia() {
     assert!(parse(&[(whitespace, " "), (comment, "#!let x=1")]).is_err());
     assert!(parse(&[(comment, "#!ignored\nlet hidden=2")]).is_err());
 }
+
+#[test]
+fn structuralFailuresPreserveTheValidatedPrefixAndLegacyExplanation() {
+    let source = "é";
+    let error = Parser.parse(source, &[]).unwrap_err();
+    assert_eq!(error.offset, 0);
+    assert_eq!(error.reason, "Incomplete token stream at byte 0");
+    let source = "\timport";
+    let tokens = [
+        Token {
+            kind: whitespace,
+            span: Span::new(source, 0, 1).unwrap(),
+        },
+        Token {
+            kind: word,
+            span: Span::new(source, 1, 7).unwrap(),
+        },
+    ];
+    let error = Parser.parse(source, &tokens).unwrap_err();
+    assert_eq!(error.offset, 1);
+    assert_eq!(error.reason, "Unsupported or malformed statement at byte 1");
+    assert_eq!(
+        Parser.statements(source, &tokens).unwrap_err(),
+        error.reason
+    );
+}
+
+#[test]
+fn rejectedTokenStreamsRetainTheValidatedPrefixOffset() {
+    let source = "ab";
+    let first = Token {
+        kind: word,
+        span: Span::new(source, 0, 1).unwrap(),
+    };
+    let second = Token {
+        kind: word,
+        span: Span::new(source, 1, 2).unwrap(),
+    };
+    for (stream, offset, reason) in [
+        (vec![first, first], 1, "Invalid token range at byte 1"),
+        (vec![first], 1, "Incomplete token stream at byte 1"),
+        (vec![second], 0, "Invalid token range at byte 0"),
+    ] {
+        let failure = Parser.parse(source, &stream).unwrap_err();
+        assert_eq!(failure.offset, offset);
+        assert_eq!(failure.reason, reason);
+    }
+    let nul = Token {
+        kind: whitespace,
+        span: Span::new("a\0", 1, 2).unwrap(),
+    };
+    let failure = Parser.parse("a\0", &[first, nul]).unwrap_err();
+    assert_eq!(failure.offset, 1);
+    assert_eq!(failure.reason, "Null byte in token at byte 1");
+}

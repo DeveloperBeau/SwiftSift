@@ -14,3 +14,5 @@ For hash-delimited strings, only three opening quotes immediately followed by a 
 An attached `!` or `?` forms one postfix token. A space, nonbreaking space, horizontal tab, line break, null byte, comment, opening delimiter or separator breaks attachment. A final vertical tab, form feed or byte order mark keeps the mark attached. Keep U+00A0 as an unknown token because Swift warns about it. Other operators can contain either mark after the first character.
 
 The scanner advances once through each run. It uses constant auxiliary space apart from its output. Behavior tests check literal, identifier, operator and comment boundaries. Flow tests cover exact byte reconstruction, generated delimiter counts, mixed scalars and 4096 nested comments.
+
+The scan method returns the start of the failing fragment in a SyntaxFailure. The tokens method keeps its existing string error by returning the reason. Generated behavior tests place an unfinished comment after Unicode, line endings and up to 64 spaces. They check the original offset, the message and the complete control.
