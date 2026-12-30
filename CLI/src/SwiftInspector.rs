@@ -1,7 +1,7 @@
 use crate::Coordinates::Position;
 use Domain::Checking;
 use EditSafety::Inspecting;
-use Entities::{Analysis, Inspection, SyntaxFailure};
+use Entities::{Analysis, BoundaryRule, Inspection, SyntaxFailure};
 use Lexer::Lexer;
 use Parser::Parser;
 use Rules::Rules;
@@ -11,16 +11,23 @@ pub(super) struct SwiftInspector {
     lexer: Lexer,
     parser: Parser,
     rules: Rules,
+    boundary: Option<BoundaryRule>,
     isOriginal: Cell<bool>,
     failure: Cell<Option<Position>>,
 }
 
 impl SwiftInspector {
-    pub(super) fn new(lexer: Lexer, parser: Parser, rules: Rules) -> Self {
+    pub(super) fn new(
+        lexer: Lexer,
+        parser: Parser,
+        rules: Rules,
+        boundary: Option<BoundaryRule>,
+    ) -> Self {
         Self {
             lexer,
             parser,
             rules,
+            boundary,
             isOriginal: Cell::new(true),
             failure: Cell::new(None),
         }
@@ -42,8 +49,13 @@ impl Inspecting for SwiftInspector {
             error.reason
         };
         let tokens = self.lexer.scan(source).map_err(describe)?;
-        let statements = self.parser.parse(source, &tokens).map_err(describe)?;
-        let analysis = self.rules.analysis(source, &statements)?;
+        let (statements, analysis) = if let Some(rule) = self.boundary {
+            (vec![], self.rules.boundaryAnalysis(source, &tokens, rule)?)
+        } else {
+            let statements = self.parser.parse(source, &tokens).map_err(describe)?;
+            let analysis = self.rules.analysis(source, &statements)?;
+            (statements, analysis)
+        };
         Ok(Inspection {
             tokens,
             statements,
@@ -64,12 +76,12 @@ mod Tests {
 
     #[test]
     fn onlyTheOriginalRevisionCanSupplyAnErrorPosition() {
-        let inspector = SwiftInspector::new(Lexer, Parser, Rules);
+        let inspector = SwiftInspector::new(Lexer, Parser, Rules, None);
         assert!(inspector.inspect("let x=1").is_ok());
         assert!(inspector.inspect("let x = 1\n/*").is_err());
         assert_eq!(inspector.failurePosition(), None);
 
-        let original = SwiftInspector::new(Lexer, Parser, Rules);
+        let original = SwiftInspector::new(Lexer, Parser, Rules, None);
         assert!(original.inspect("let x=1\r\n\t/*").is_err());
         let position = original.failurePosition().unwrap();
         assert_eq!((position.line, position.column), (2, 2));

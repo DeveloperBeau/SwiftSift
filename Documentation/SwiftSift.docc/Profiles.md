@@ -35,7 +35,8 @@ The first command uses the built-in selections. It does not search for a file.
 The second reads only the supplied profile.
 Look for lines such as `lint/emptyCount` and `analyze/unusedImport`.
 A successful listing returns 0. An unreadable file, bad selection or unsupported syntax returns 2.
-The list shows configuration choices. The check and fix commands still use their built-in checks.
+The list shows configuration choices. The check and fix commands do not load this profile.
+Choose one available boundary check with the rule option in <doc:CheckAndFix>.
 
 The default selection includes 101 lint checks and 112 formatting rules.
 Each omitted family inherits the corresponding SwiftLint 0.65.1 or SwiftFormat 0.64.8 selection.

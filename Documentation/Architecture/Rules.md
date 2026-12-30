@@ -20,8 +20,7 @@ The import set borrows names and holds at most the number of distinct names in a
 ## File boundaries
 
 The boundary analysis accepts one BoundaryRule and a complete lexical scan.
-It runs separately from declaration checks. These operations are available through the library.
-The CLI does not yet select them.
+It runs separately from declaration checks. The [command](CLI.md) accepts one explicit boundary selection per check or fix.
 
 | Selection | Rule ID | Trigger and diagnostic point | Proposed change |
 | --- | --- | --- | --- |

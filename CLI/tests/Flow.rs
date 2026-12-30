@@ -1,4 +1,6 @@
 //! Full command execution with in-memory files and captured output.
+#[path = "Support/RuleReports.rs"]
+mod RuleReports;
 #[path = "Support/Closed.rs"]
 mod Streams;
 

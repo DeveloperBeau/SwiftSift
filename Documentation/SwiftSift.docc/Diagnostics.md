@@ -24,7 +24,7 @@ A repeated import in a separate conditional branch is not a duplicate in the sam
 The current check leaves conditional bodies unchanged.
 It does not prove whether an import is required.
 
-### Handle the exit code
+### Handle the exit code for declaration checks
 
 | Code | Meaning | Action |
 | --- | --- | --- |
@@ -33,6 +33,35 @@ It does not prove whether an import is required.
 | 2 | Usage, analysis, file access or output failed | Treat the check as incomplete |
 
 The highest status wins across the batch. Findings and errors use standard error.
+
+### Read a selected check
+
+When you pass `--rule`, the command follows the selected family's reporting convention.
+The Xcode reporter is the default. Lint warnings go to standard output and return 0.
+Formatting differences appear as errors on standard error and return 1.
+Each points to column one of the affected line. File and analysis errors still return 2.
+
+Add `--reporter json` to a selected check for one array on standard output.
+For example, checking a single line with no ending under `lint/trailingNewline` gives this record.
+
+```json
+[
+  {
+    "file": "Example.swift",
+    "line": 1,
+    "reason": "Files should have a single trailing newline",
+    "rule_id": "trailing_newline",
+    "character": null,
+    "severity": "Warning",
+    "type": "Trailing Newline"
+  }
+]
+```
+
+Format records contain only the first four fields. A failing format check also prints a summary on standard error.
+A clean check prints `[]`. Check the status before consuming the array.
+Status 2 can leave incomplete results, even if the array is empty.
+A fix accepts no reporter and writes nothing on success.
 
 ### Locate an error
 
@@ -54,6 +83,6 @@ Fix a file access error before retrying. Do not treat an unsupported file as cle
 
 ### Choose compatible source
 
-Plain imports and simple `let` or `var` bindings with decimal integer, Boolean or single-line string literals are supported.
+Without a selected rule, plain imports and simple `let` or `var` bindings with decimal integer, Boolean or single-line string literals are supported.
 The current parser rejects many common constructs, including functions, classes and type annotations.
 Limit the check to the files that you intend to validate.

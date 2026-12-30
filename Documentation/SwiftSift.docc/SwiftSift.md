@@ -8,7 +8,8 @@ Check Swift source, apply verified spacing fixes and understand every diagnostic
 
 SwiftSift runs as the local `sift` command.
 Start with an explicit file list and a read-only check.
-The current command checks assignment spacing and reports repeated plain imports.
+By default the command checks assignment spacing and reports repeated plain imports.
+Select a file boundary rule to check whitespace and line endings independently.
 It rejects syntax outside its supported subset before it changes the file.
 
 ## Topics

@@ -8,11 +8,13 @@ CLI is the composition root. It builds the local reader and writer, Swift inspec
 | --- | --- |
 | `check [--] <file>...` | Report findings in the original source. Never write. |
 | `fix [--] <file>...` | Publish verified changes and report remaining findings in the result. |
+| `check --rule <name> [--reporter xcode\|json] [--] <file>...` | Check one boundary rule. |
+| `fix --rule <name> [--] <file>...` | Verify and publish changes from that rule only. |
 | `rules [--config <file>]` | List native rule selections and shared preferences without checking source files. |
 | `-h` or `--help` | Print usage to standard output. |
 | `--version` | Print the program name and package version to standard output. |
 
-Supply at least one explicit path to check or fix. The optional marker has to be the first argument after the command. It makes every later argument a path, including a second marker. A dash at the start of a path requires the marker. Input must be UTF-8. Empty paths and control characters fail before any read. Sift keeps the first occurrence of each distinct spelling. It does not normalize paths, expand directories or identify aliases.
+Supply at least one explicit path to check or fix. The optional marker must follow any options and precede all paths. It makes every later argument a path, including a second marker. A dash at the start of a path requires the marker. Input must be UTF-8. Empty paths and control characters fail before any read. Sift keeps the first occurrence of each distinct spelling. It does not normalize paths, expand directories or identify aliases.
 
 ## Rule lists
 
@@ -23,7 +25,32 @@ It prints one family and name per line in lint, analyze and format order.
 Preference lines follow the selected names. Output is flushed before success.
 Tests interleave a missing profile, a valid mixed selection, an unknown name and the valid selection again.
 
-## Data flow
+## Selected checks
+
+Pass one qualified name from the [boundary register](Rules.md) before the paths.
+The optional reporter can precede or follow the rule option in check mode.
+A duplicate flag, invalid name or unsupported reporter fails before source access.
+The command does not combine an explicit selection with the declaration checks or load a profile.
+
+SwiftInspector passes the token stream directly to the selected check.
+Verifier requests a boundary revision for that same name. The file jobs and writer are unchanged.
+The scanner can accept declarations outside the parser subset. Only a complete scan can produce a report.
+
+The default reporter for one rule is xcode. Both families use the diagnostic line and column one.
+Lint warnings use standard output and return 0. Format errors use standard error and return 1.
+An empty check returns 0. A successful fix returns 0 without output.
+Operational errors still use standard error and return 2.
+
+The JSON reporter writes one array to standard output, with ordered records across paths.
+Each record has file, line, reason and rule_id. Lint includes a null character, Warning severity and type.
+A format difference returns 1 and prints one failure summary to standard error.
+A file error takes priority. Other successful checks can still contribute rows to the array.
+A failed output stream stops the run. Discard any partial output after status 2.
+
+The tests cover option order, partial writes, failed flushes, string escaping, multi-file order and generated line runs.
+The executable tests check one guarded replacement, source drift, failed publication and repeat calls.
+
+## Declaration checks
 
 1. Parse the whole argument list. A usage error stops before any file operations.
 2. Process paths in order. [Check](Check.md) receives a reader and the Swift inspector. The inspector runs [Lexer](Lexer.md), [Parser](Parser.md) and [Rules](Rules.md) on one source. [Fix](Fix.md) receives the reader, a verifier backed by [EditSafety](EditSafety.md) and the writer. [LocalFiles](LocalFiles.md) controls publication.
@@ -45,4 +72,4 @@ Behavior tests reject invalid encodings, control characters, bad commands and in
 Tests interleave located errors, missing files, clean controls and warnings. They check split CRLF, invalid UTF-8 boundaries and the first rejected nesting level.
 
 The boundary flow test composes the lexer, library boundary checks and verifier with an in-memory inspector.
-It checks original and revised bytes, repeat calls and scan failures. It does not add a command.
+It checks original and revised bytes, repeat calls and scan failures. This test exercises the library separately from argument parsing.
