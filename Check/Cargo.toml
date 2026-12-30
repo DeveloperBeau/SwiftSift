@@ -1,0 +1,18 @@
+[package]
+name = "Check"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[lints.rust]
+non_snake_case = "allow"
+non_upper_case_globals = "allow"
+non_camel_case_types = "allow"
+unsafe_code = "forbid"
+missing_docs = "deny"
+
+[dependencies]
+Domain = { path = "../Domain" }
+
+[dev-dependencies]
+Entities = { path = "../Entities" }
