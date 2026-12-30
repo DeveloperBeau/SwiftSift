@@ -112,6 +112,9 @@ fn main() -> std::process::ExitCode {
 mod tests {
     use super::*;
 
+    // This independent fixture lists the expected public product modules.
+    const Products: [&str; 2] = ["Entities", "Domain"];
+
     struct Fixture<'a>(&'a str);
 
     impl SourceReading for Fixture<'_> {
@@ -122,48 +125,64 @@ mod tests {
                 }
                 "repo/Other" => Ok(vec![(directory.join("target"), Entry::directory)]),
                 "repo/Other/target" => Ok(vec![(directory.join("Hidden.rs"), Entry::file)]),
-                "repo" => Ok(vec![
-                    (directory.join("target"), Entry::directory),
-                    (
-                        directory.join(if self.0 == "absent" {
-                            "note"
-                        } else {
-                            "Cargo.toml"
-                        }),
-                        Entry::file,
-                    ),
-                    (directory.join("Entities"), Entry::directory),
-                    (directory.join("README.md"), Entry::file),
-                    (
-                        directory.join("standards.md"),
-                        if self.0 == "pipeDoc" {
-                            Entry::other
-                        } else {
-                            Entry::file
-                        },
-                    ),
-                    (directory.join("Documentation"), Entry::directory),
-                    (directory.join("Tools"), Entry::directory),
-                    (directory.join(".git"), Entry::directory),
-                ]),
+                "repo" => {
+                    let mut entries = vec![
+                        (directory.join("target"), Entry::directory),
+                        (
+                            directory.join(if self.0 == "absent" {
+                                "note"
+                            } else {
+                                "Cargo.toml"
+                            }),
+                            Entry::file,
+                        ),
+                        (directory.join("README.md"), Entry::file),
+                        (
+                            directory.join("standards.md"),
+                            if self.0 == "pipeDoc" {
+                                Entry::other
+                            } else {
+                                Entry::file
+                            },
+                        ),
+                        (directory.join("Documentation"), Entry::directory),
+                        (directory.join("Tools"), Entry::directory),
+                        (directory.join(".git"), Entry::directory),
+                    ];
+                    entries
+                        .extend(Products.map(|folder| (directory.join(folder), Entry::directory)));
+                    Ok(entries)
+                }
                 "repo/Documentation" => Ok(vec![
                     (directory.join("Architecture"), Entry::directory),
                     (directory.join("Learnings"), Entry::directory),
                 ]),
-                "repo/Documentation/Architecture" | "repo/Documentation/Learnings" => Ok(vec![
-                    (directory.join("README.md"), Entry::file),
-                    (directory.join("Policy.md"), Entry::file),
-                    (directory.join("RustSyntax.md"), Entry::file),
-                    (directory.join("Entities.md"), Entry::file),
-                ]),
+                "repo/Documentation/Architecture" | "repo/Documentation/Learnings" => {
+                    let mut entries = vec![
+                        (directory.join("README.md"), Entry::file),
+                        (directory.join("Policy.md"), Entry::file),
+                        (directory.join("RustSyntax.md"), Entry::file),
+                    ];
+                    entries.extend(
+                        Products
+                            .map(|folder| (directory.join(format!("{folder}.md")), Entry::file)),
+                    );
+                    Ok(entries)
+                }
                 "repo/Tools" => Ok(vec![
                     (directory.join("Policy"), Entry::directory),
                     (directory.join("RustSyntax"), Entry::directory),
                 ]),
-                "repo/Tools/RustSyntax" | "repo/Entities" => Ok(vec![
-                    (directory.join("target"), Entry::directory),
-                    (directory.join("Cargo.toml"), Entry::file),
-                ]),
+                name if name == "repo/Tools/RustSyntax"
+                    || name
+                        .strip_prefix("repo/")
+                        .is_some_and(|part| Products.contains(&part)) =>
+                {
+                    Ok(vec![
+                        (directory.join("target"), Entry::directory),
+                        (directory.join("Cargo.toml"), Entry::file),
+                    ])
+                }
                 "repo/Tools/Policy" => Ok(vec![
                     (directory.join("target"), Entry::directory),
                     (directory.join("Cargo.toml"), Entry::file),
@@ -191,20 +210,44 @@ mod tests {
                     "unreadable" => Err("cannot read guide".into()),
                     _ => Ok("[guide](standards.md)".into()),
                 },
-                "README.md" => {
-                    Ok("[policy](Policy.md) [visitor](RustSyntax.md) [values](Entities.md)".into())
-                }
+                "README.md" => Ok(format!(
+                    "[policy](Policy.md) [visitor](RustSyntax.md) {}",
+                    Products
+                        .map(|name| format!("[{name}]({name}.md)"))
+                        .join(" ")
+                )),
                 "Policy.md" => Ok(
                     "# Policy\n## Acronym register\nURL HTML HTTP JSON SDK API CLI UUID ID".into(),
                 ),
-                "Entities.md" | "RustSyntax.md" | "standards.md" => Ok(String::new()),
+                "RustSyntax.md" | "standards.md" => Ok(String::new()),
+                file if file
+                    .strip_suffix(".md")
+                    .is_some_and(|name| Products.contains(&name)) =>
+                {
+                    Ok(String::new())
+                }
                 "Cargo.toml" if path == Path::new("repo/Cargo.toml") => match self.0 {
                     "invalid" => Ok("[workspace]".into()),
                     "locked" => Err("cannot read workspace".into()),
-                    _ => Ok("[workspace]\nresolver = \"3\"\nmembers = [\"Entities\"]\nexclude = [\"Tools/Policy\", \"Tools/RustSyntax\"]".into()),
+                    _ => Ok(format!(
+                        "[workspace]\nresolver = \"3\"\nmembers = {Products:?}\nexclude = [\"Tools/Policy\", \"Tools/RustSyntax\"]"
+                    )),
                 },
-                "Cargo.toml" if path.ends_with("Entities/Cargo.toml") => {
-                    Ok("[package]\nname = \"Entities\"".into())
+                "Cargo.toml"
+                    if path
+                        .parent()
+                        .and_then(Path::file_name)
+                        .and_then(|name| name.to_str())
+                        .is_some_and(|name| Products.contains(&name)) =>
+                {
+                    let name = path
+                        .parent()
+                        .unwrap()
+                        .file_name()
+                        .unwrap()
+                        .to_str()
+                        .unwrap();
+                    Ok(format!("[package]\nname = \"{name}\""))
                 }
                 "Cargo.toml" if path.ends_with("RustSyntax/Cargo.toml") => {
                     Ok("[package]\nname = \"RustSyntax\"".into())

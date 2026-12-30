@@ -1,4 +1,6 @@
 //! Source coordinates and values shared by Swift checks.
+#[path = "Analysis.rs"]
+mod Analyses;
 #[path = "Edit.rs"]
 mod Changes;
 #[path = "Finding.rs"]
@@ -10,6 +12,7 @@ mod Locations;
 #[path = "Token.rs"]
 mod Tokens;
 
+pub use crate::Analyses::Analysis;
 pub use crate::Changes::Edit;
 pub use crate::Diagnostics::Finding;
 pub use crate::Kinds::TokenKind;

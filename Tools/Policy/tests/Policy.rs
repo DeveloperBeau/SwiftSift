@@ -1164,10 +1164,14 @@ fn workspaceIncludesOnlyRegisteredProductsAndExcludesTools() {
 
 #[test]
 fn toolingIsLocalAndCannotEnterProducts() {
-    let [policy, syntax, entities] = &Policy::Modules;
+    let [policy, syntax, entities, ..] = &Policy::Modules;
     assert!(entities.ring == Ring::entities);
     assert_eq!(entities.folder, "Entities");
     assert_eq!(entities.name, "Entities");
+    let registered = &Policy::Modules[3];
+    assert_eq!((registered.name, registered.folder), ("Domain", "Domain"));
+    assert!(registered.ring == Ring::interfaces);
+    assert_eq!(registered.implements, &[] as &[&str]);
     let product = module("App", Ring::composition);
     assert!(Architecture::allows(policy, syntax));
     for (source, target) in [
