@@ -1134,12 +1134,46 @@ fn loopPatternsAllowQualifiedPathsOutsideCasts() {
 }
 
 #[test]
+fn workspaceIncludesOnlyRegisteredProductsAndExcludesTools() {
+    let graph = [
+        module("Value", Ring::entities),
+        Module {
+            folder: "Tools/Tool",
+            ..module("Tool", Ring::tooling)
+        },
+        module("Reader", Ring::infrastructure),
+    ];
+    let valid = "[workspace]\nresolver = \"3\"\nmembers = [\"Value\", \"Reader\"]\nexclude = [\"Tools/Tool\"]";
+    for body in [valid.to_string(), valid.replace('\n', "\r\n") + "\r\n"] {
+        assert_eq!(Architecture::checkWorkspace(&body, &graph), Ok(()));
+    }
+    for invalid in [
+        valid.replace("Value", "Other"),
+        valid.replace("Reader", "Tool"),
+        valid.replace("Tool", "Other"),
+        valid.replace('3', "2"),
+        format!("{valid}\n[patch.crates-io]"),
+    ] {
+        assert_eq!(
+            Architecture::checkWorkspace(&invalid, &graph),
+            Err("Cargo.toml: expected the registered workspace".into()),
+            "{invalid}"
+        );
+    }
+}
+
+#[test]
 fn toolingIsLocalAndCannotEnterProducts() {
-    let [policy, syntax] = &Policy::Modules;
+    let [policy, syntax, entities] = &Policy::Modules;
+    assert!(entities.ring == Ring::entities);
+    assert_eq!(entities.folder, "Entities");
+    assert_eq!(entities.name, "Entities");
     let product = module("App", Ring::composition);
     assert!(Architecture::allows(policy, syntax));
     for (source, target) in [
         (syntax, policy),
+        (entities, policy),
+        (syntax, entities),
         (policy, &product),
         (&product, syntax),
         (&product, policy),

@@ -44,7 +44,7 @@ Use rustfmt with the checked settings. Use four spaces, width 100, sorted import
 
 ## Verification
 
-Run steps 1 through 4 in Tools/RustSyntax and Tools/Policy independently. Run step 5 only in Tools/Policy.
+Run steps 1 through 4 from the root workspace and independently in Tools/RustSyntax and Tools/Policy. Run step 5 only in Tools/Policy.
 
 1. `cargo fmt --check`
 2. `cargo clippy --locked --offline --all-targets -- -D warnings`
@@ -64,7 +64,7 @@ Describe only working behavior. Use short plain sentences and one topic per para
 
 ## Pull requests
 
-Use separate worktrees and branches. Never commit to release or develop. Standalone PRs target release, the default branch. Reserve develop for a series. Stack each PR on its parent starting at develop. After a release merge, synchronize release into develop through a PR. Build and test before the next series PR. Integrate release before mutation, never after. Stop if synchronization or approval is missing.
+Use separate worktrees and branches. Never commit to release or develop. Standalone PRs target release, the default branch. Reserve develop for a series. Branch each change from the latest change in the series and target develop with each PR. Merge in order. After a release merge, synchronize release into develop through a PR. Build and test before the next series PR. Integrate release before mutation, never after. Stop if synchronization or approval is missing.
 
 Only the owner opens and merges PRs. Both branches require PRs and forbid deletion and force pushes. The current sole-collaborator policy requires zero GitHub approvals. Never self-approve. Never bypass or change protections. The owner decides when to merge develop into release and whether to retire or recut develop. Keep history intact.
 

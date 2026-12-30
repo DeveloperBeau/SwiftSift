@@ -1,5 +1,11 @@
 # Policy
 
+## Build output
+
+- Trap. Ignoring every folder named target hides unregistered source files.
+- Evidence. A directory double exposed a hidden source in an unregistered target folder.
+- Rule. Skip build output only at the root and in registered module folders. Check the workspace against those same registrations.
+
 ## Composition dependencies
 
 - Trap. Treating the outer ring as unrestricted permits dependencies within it.
