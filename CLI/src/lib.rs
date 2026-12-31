@@ -4,6 +4,8 @@ mod Coordinates;
 mod Diagnostics;
 #[path = "Arguments.rs"]
 mod Options;
+#[path = "ProfileSources.rs"]
+mod Protected;
 #[path = "RuleReporter.rs"]
 mod Reporting;
 #[path = "SelectedRule.rs"]
@@ -20,7 +22,7 @@ use Fix::FixJob;
 use Lexer::Lexer;
 use Options::Arguments;
 use Parser::Parser;
-use Preferences::Selection;
+use Preferences::{Selection, SeveritySetting};
 use Reporting::RuleReporter;
 use Rules::Rules;
 use SelectionMode::SelectedRule;
@@ -47,7 +49,7 @@ fn execute(
     output: &mut dyn Write,
     diagnostics: &mut dyn Write,
 ) -> std::io::Result<u8> {
-    let (willFix, paths, rule, isJSON) = match Arguments::parse(arguments) {
+    let (willFix, paths, rule, isJSON, configuration) = match Arguments::parse(arguments) {
         Ok(Arguments::help) => {
             writeln!(output, "{}", Options::Usage)?;
             output.flush()?;
@@ -59,19 +61,42 @@ fn execute(
             return Ok(0);
         }
         Ok(Arguments::rules(path)) => return listRules(path, reader, output, diagnostics),
-        Ok(Arguments::check(paths, rule, isJSON)) => (false, paths, rule, isJSON),
-        Ok(Arguments::fix(paths, rule)) => (true, paths, rule, false),
+        Ok(Arguments::check(paths, rule, isJSON, configuration)) => {
+            (false, paths, rule, isJSON, configuration)
+        }
+        Ok(Arguments::fix(paths, rule, configuration)) => (true, paths, rule, false, configuration),
         Err(reason) => {
             writeln!(diagnostics, "sift: error: {reason}\n{}", Options::Usage)?;
             diagnostics.flush()?;
             return Ok(2);
         }
     };
-    let mut reporter = RuleReporter::new(rule, isJSON, output, diagnostics);
+    let mut isError = rule.is_some_and(SelectedRule::isError);
+    if let Some(file) = configuration.as_deref() {
+        let Some(selection) = readSelection(Some(file), reader, diagnostics)? else {
+            return Ok(2);
+        };
+        for (candidate, key, identifier) in SelectedRule::lintRules() {
+            match selection.severity(key) {
+                SeveritySetting::invalid => {
+                    writeln!(
+                        diagnostics,
+                        "warning: Invalid configuration for '{identifier}' rule. Falling back to default."
+                    )?;
+                    diagnostics.flush()?;
+                }
+                SeveritySetting::warning if Some(candidate) == rule => isError = false,
+                SeveritySetting::error if Some(candidate) == rule => isError = true,
+                _ => (),
+            }
+        }
+    }
+    let mut reporter = RuleReporter::new(rule, isJSON, isError, output, diagnostics);
+    let sources = Protected::ProfileSources::new(reader, writer, configuration.as_deref());
     let mut status = 0;
     for path in paths {
         let inspector = SwiftInspector::new(Lexer, Parser, Rules, rule);
-        let check = CheckJob::new(reader, &inspector);
+        let check = CheckJob::new(&sources, &inspector);
         let result = if !willFix {
             check.run(&path).map(|checked| {
                 reporter.report(&path, checked.source(), &checked.analysis().findings)
@@ -85,7 +110,7 @@ fn execute(
                 _ => None,
             };
             let verifier = Verifier(EditPlanner::new(&inspector), boundary);
-            FixJob::new(reader, &verifier, writer)
+            FixJob::new(&sources, &verifier, &sources)
                 .run(&path)
                 .map(|revised| reporter.report(&path, &revised.source, &revised.findings))
         };
@@ -108,15 +133,8 @@ fn listRules(
     output: &mut dyn Write,
     diagnostics: &mut dyn Write,
 ) -> std::io::Result<u8> {
-    let document = path.as_deref().map(|name| reader.read(name)).transpose();
-    let selection = match document.and_then(|text| Selection::resolve(text.as_deref())) {
-        Ok(selection) => selection,
-        Err(reason) => {
-            let label = path.as_deref().unwrap_or("sift");
-            writeln!(diagnostics, "{label}: error: {reason}")?;
-            diagnostics.flush()?;
-            return Ok(2);
-        }
+    let Some(selection) = readSelection(path.as_deref(), reader, diagnostics)? else {
+        return Ok(2);
     };
     for (family, names) in [
         ("lint", selection.lint()),
@@ -132,4 +150,21 @@ fn listRules(
     }
     output.flush()?;
     Ok(0)
+}
+
+fn readSelection(
+    path: Option<&str>,
+    reader: &dyn SourceReading,
+    diagnostics: &mut dyn Write,
+) -> std::io::Result<Option<Selection>> {
+    let document = path.map(|name| reader.read(name)).transpose();
+    match document.and_then(|text| Selection::resolve(text.as_deref())) {
+        Ok(selection) => Ok(Some(selection)),
+        Err(reason) => {
+            let label = path.unwrap_or("sift");
+            writeln!(diagnostics, "{label}: error: {reason}")?;
+            diagnostics.flush()?;
+            Ok(None)
+        }
+    }
 }

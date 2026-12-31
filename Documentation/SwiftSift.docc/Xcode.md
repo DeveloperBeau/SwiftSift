@@ -56,6 +56,21 @@ Use `format/linebreaks` to report non-LF endings as errors.
 A formatter error can fail the build even if a wrapper changes the exit code.
 Choose a read-only check for build phases and run the corresponding fix outside the build.
 
+### Apply a profile to a lint check
+
+Add the native profile as a third input file. Choose `$(SRCROOT)` as the base for `.swiftsift.toml`.
+Keep the executable and source as the first and second inputs.
+The following phase uses the configured level for forced tries.
+
+```sh
+set -eu
+"$SCRIPT_INPUT_FILE_0" check --rule lint/forceTry --config "$SCRIPT_INPUT_FILE_2" --reporter xcode -- "$SCRIPT_INPUT_FILE_1"
+```
+
+An error fails the phase. A warning appears in the Issue navigator and allows the build to continue.
+The explicit rule still runs when the profile omits it from the rule list.
+See <doc:Profiles> for supported levels and the behavior of invalid settings.
+
 ### Share a check across projects
 
 Use one aggregate target in the workspace.

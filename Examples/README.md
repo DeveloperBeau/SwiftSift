@@ -128,6 +128,8 @@ Both versions of the inventory query run against the same inputs.
 The tests check the behavior of the Swift code. The translated settings are reference examples.
 From the repository root, run `sift rules --config Examples/Airbnb/.swiftsift.toml` to list a profile.
 The list command reads the native translation. It does not apply the selected checks to Swift files.
+For an explicit lint rule, see [applying a severity](../Documentation/SwiftSift.docc/Profiles.md).
+The Kodeco example sets `forceTry` and `forceCast` to warning.
 
 | Profile | Published settings used for translation | Example difference |
 | --- | --- | --- |

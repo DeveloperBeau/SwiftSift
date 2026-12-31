@@ -9,6 +9,7 @@ Without `--rule`, the CLI checks simple bindings and repeated plain imports.
 It rejects unsupported declarations. Use `sift rules` to inspect native profiles.
 The `--rule` option runs one of seven checks. Four can change file boundaries or line endings.
 Three report forced casts, forced tries and switch fallthrough without rewriting code.
+Pass `--config` with one lint check to apply its [native severity setting](Documentation/SwiftSift.docc/Profiles.md).
 The remaining selections are unavailable as individual checks.
 See the [rule register](Documentation/Architecture/Rules.md) and [parser boundaries](Documentation/Architecture/Parser.md).
 
@@ -38,6 +39,14 @@ To check one rule on its own, use a qualified name.
 ./target/release/sift fix --rule format/linebreaks -- target/Example.swift
 ```
 
+To try a translated profile, run this check on a new example.
+
+```sh
+printf 'let count = value as! Int\n' > target/Cast.swift
+./target/release/sift check --config Examples/Kodeco/.swiftsift.toml --rule lint/forceCast -- target/Cast.swift
+```
+
+The Kodeco setting reports a warning. Without `--config`, the same cast is an error.
 The [command guide](Documentation/SwiftSift.docc/CheckAndFix.md) lists the names, safe corrections and limits.
 
 ## Choose when to run
@@ -57,7 +66,8 @@ With no rule option, warnings and errors go to standard error.
 [Status 0](Documentation/SwiftSift.docc/Diagnostics.md) means clean, 1 means findings remain and 2 means a check failed.
 
 With `--rule`, a lint warning returns 0 and a format difference returns 1.
-A forced cast or forced try returns 2. JSON goes to standard output. Check standard error for failed files.
+A lint error returns 2. By default, forced casts and forced tries are errors.
+JSON goes to standard output. Check standard error for configuration warnings and failed files.
 Each file is independent. Review the [file replacement limits](Documentation/Architecture/LocalFiles.md) before running fixes.
 
 ## Open the documentation

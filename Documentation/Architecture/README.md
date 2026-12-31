@@ -10,7 +10,7 @@
 - [LocalFiles](LocalFiles.md) is current. It covers guarded reads, protected paths and replacements.
 - [Check](Check.md) is current. It covers read-only checks.
 - [Fix](Fix.md) is current. It covers verified per-file publication.
-- [CLI](CLI.md) is current. It covers the sift command, selected checks, JSON output, final newline reports and editor coordinates.
+- [CLI](CLI.md) is current. It covers the sift command, selected checks, profile severities, JSON output, final newline reports and editor coordinates.
 - [Policy](Policy.md) is current. It covers Rust checks, documentation links and registers.
 - [RustSyntax](RustSyntax.md) is current. It covers the local Rust syntax visitor.
 - [RuleLab](RuleLab.md) is current. It covers the Swift fixture catalog, native selections, lint errors, process audits, benchmarks and comparator.

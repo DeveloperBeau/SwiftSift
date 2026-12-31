@@ -37,6 +37,7 @@ An unchanged fix skips publication. Verify the diff before committing.
 ### Check a keyword
 
 Select one rule at a time. The following checks only report findings.
+The table shows the default levels. Use <doc:Profiles> to adjust the severity of one selected lint check.
 You decide how to handle a failed cast, a thrown error or a transfer between switch cases.
 
 | Name | Report |
@@ -60,6 +61,7 @@ Each selected rule can return up to 65,536 findings for one file.
 ### Run one file boundary rule
 
 Choose exactly one qualified name. The command runs only that check.
+Only the two lint rules in this table accept a severity profile.
 Put options before the paths. A check defaults to Xcode output.
 
 | Name | Correction |

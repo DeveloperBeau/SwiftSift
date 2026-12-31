@@ -1,7 +1,7 @@
 use Entities::{BoundaryRule, DiagnosticRule};
 
 /// The checks available through explicit rule selection.
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, Eq, PartialEq)]
 pub(super) enum SelectedRule {
     boundary(BoundaryRule),
     diagnostic(DiagnosticRule),
@@ -19,6 +19,21 @@ impl SelectedRule {
             Self::boundary(rule) => rule.title(),
             Self::diagnostic(rule) => Some(rule.title()),
         }
+    }
+
+    pub(super) fn lintRules() -> impl Iterator<Item = (Self, &'static str, &'static str)> {
+        DiagnosticRule::All
+            .into_iter()
+            .map(Self::diagnostic)
+            .chain(BoundaryRule::All.into_iter().map(Self::boundary))
+            .filter_map(|rule| {
+                let (name, identifier) = match rule {
+                    Self::diagnostic(value) => (value.qualifiedName(), value.identifier()),
+                    Self::boundary(value) => (value.qualifiedName(), value.identifier()),
+                };
+                name.strip_prefix("lint/")
+                    .map(|key| (rule, key, identifier))
+            })
     }
 
     pub(super) fn isError(self) -> bool {

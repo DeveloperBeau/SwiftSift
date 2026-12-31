@@ -54,7 +54,8 @@ Use this lookup only for rules with a single severity setting. A lookup does not
 | An inline table | Read the exact severity field. Ignore other fields. |
 | Missing field in a supplied table, another type or an unknown level | invalid |
 
-Lookup does not trim leading or trailing space. It does not change the selected names or the command output.
+Lookup preserves leading and trailing spaces. It leaves the selected names and the output of `sift rules` unchanged.
+For an explicit lint check, the [command](CLI.md) uses the level to report findings and select the exit status.
 The two shared style decisions still require lowercase severity strings during resolution.
 
 ## Input limits
