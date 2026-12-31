@@ -62,8 +62,11 @@ For example, checking a single line with no ending under `lint/trailingNewline` 
 
 Keyword records have a numeric character field and a Warning or Error severity.
 The character counts UTF-16 units from one and excludes the initial byte order mark.
-For keyword findings, the JSON report counts CR and LF separately.
-Xcode output counts CRLF as one line break.
+Lint JSON counts CR and LF separately. Xcode output and format JSON count CRLF as one line break.
+
+For example, a line of text followed by two CRLF pairs gives a trailing newline warning.
+Lint JSON points to the last LF on line four. Xcode points to the start of the extra pair on line two.
+The fix removes the extra pair. A single final CRLF needs no fix.
 
 Format records contain only the first four fields. A failing format check also prints a summary on standard error.
 A clean check prints `[]`. Check the status before consuming the array.

@@ -1,3 +1,6 @@
+#[path = "LineReports.rs"]
+mod LineReports;
+
 use super::{Closed, Files, OsString};
 
 fn selected(files: &Files, arguments: &[&str]) -> (u8, String, String) {
