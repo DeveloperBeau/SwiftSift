@@ -125,3 +125,9 @@
 - Trap. Multiline layout and a raw control in a single line have different meanings.
 - Evidence. The Swift 6.4.4 compiler accepted leading tabs and multiline tabs. It rejected an internal tab after ordinary text in a single-line pattern. SwiftParser also diagnosed a leading single-line tab.
 - Rule. Follow compiler acceptance for the leading layout. Keep the original bytes in the pattern token.
+
+## Division as an argument
+
+- Trap. A detached slash may name a function inside an interpolation.
+- Evidence. Swift accepted `reduce(1, /)` in a string. Rejecting its slash prevented a real finding in the next interpolation.
+- Rule. Check for a complete regex first. Accept an unresolved operator only at an argument boundary. Keep comments and the following delimiter available to the scanner.

@@ -1613,3 +1613,201 @@ fn aLineBreakEndsAnEscapeBeforeTheNextPatternDelimiter() {
         }
     }
 }
+
+#[test]
+fn slashArgumentsKeepTheirSpellingAndTheNextArgument() {
+    for operation in ["/", "/=", "/+", "+/", "./", "÷/", "/?", "/!", "+/-", "/++"] {
+        expectHereAndInInterpolation(operation, &[(symbol, operation)]);
+        for prefix in ["", " ", "/* ) */", "\t"] {
+            for suffix in ["", " ", "\t", " /*(*/", "/* outer /* ) */ inner */"] {
+                if operation.ends_with('/') && suffix.starts_with('/') {
+                    continue;
+                }
+                let mut parts = vec![(word, "apply"), (symbol, "(")];
+                if !prefix.is_empty() {
+                    parts.push((
+                        if prefix.starts_with('/') {
+                            comment
+                        } else {
+                            whitespace
+                        },
+                        prefix,
+                    ));
+                }
+                parts.push((symbol, operation));
+                if suffix.starts_with(" /*") {
+                    parts.extend([(whitespace, " "), (comment, "/*(*/")]);
+                } else if !suffix.is_empty() {
+                    parts.push((
+                        if suffix.starts_with('/') {
+                            comment
+                        } else {
+                            whitespace
+                        },
+                        suffix,
+                    ));
+                }
+                parts.push((symbol, ")"));
+                expectHereAndInInterpolation(
+                    &format!("apply({prefix}{operation}{suffix})"),
+                    &parts,
+                );
+            }
+        }
+        expectHereAndInInterpolation(
+            &format!("apply(op:{operation},x)"),
+            &[
+                (word, "apply"),
+                (symbol, "("),
+                (word, "op"),
+                (symbol, ":"),
+                (symbol, operation),
+                (symbol, ","),
+                (word, "x"),
+                (symbol, ")"),
+            ],
+        );
+        expectHereAndInInterpolation(
+            &format!("apply(x,/* gap */{operation})"),
+            &[
+                (word, "apply"),
+                (symbol, "("),
+                (word, "x"),
+                (symbol, ","),
+                (comment, "/* gap */"),
+                (symbol, operation),
+                (symbol, ")"),
+            ],
+        );
+    }
+}
+
+#[test]
+fn completePatternsWinOverOperatorArguments() {
+    for body in [",", ",x", ",try! g()", "+", ",[)]"] {
+        expectHereAndInInterpolation(
+            &format!("apply(/{body}/)"),
+            &[
+                (word, "apply"),
+                (symbol, "("),
+                (symbol, "/"),
+                (literal, body),
+                (symbol, "/"),
+                (symbol, ")"),
+            ],
+        );
+    }
+    expectHereAndInInterpolation(
+        "apply(/, /try!/)",
+        &[
+            (word, "apply"),
+            (symbol, "("),
+            (symbol, "/"),
+            (symbol, ","),
+            (whitespace, " "),
+            (symbol, "/"),
+            (literal, "try!"),
+            (symbol, "/"),
+            (symbol, ")"),
+        ],
+    );
+    expectHereAndInInterpolation(
+        "apply(/, 8 / 2)",
+        &[
+            (word, "apply"),
+            (symbol, "("),
+            (symbol, "/"),
+            (symbol, ","),
+            (whitespace, " "),
+            (literal, "8"),
+            (whitespace, " "),
+            (symbol, "/"),
+            (whitespace, " "),
+            (literal, "2"),
+            (symbol, ")"),
+        ],
+    );
+}
+
+#[test]
+fn unresolvedSlashesStillStopAtTheOriginalOperator() {
+    for (fragment, offset) in [
+        ("x /", 5),
+        ("x + /", 7),
+        ("f(x /)", 7),
+        ("f(/y)", 5),
+        ("f(x, /y)", 8),
+        ("f(op: ÷/b)", 9),
+        ("f(/+ /* ) */ x)", 5),
+        ("f(/+ /* ) */ /* unclosed)", 5),
+        ("f([x,/, y])", 8),
+        ("f({x,/, y})", 8),
+        ("f(x, /;)", 8),
+        ("f(x, /+ /* , */ /)", 8),
+        ("f(/+ =)", 5),
+    ] {
+        reject(
+            &format!("\"\\({fragment})\""),
+            offset,
+            "Ambiguous interpolation slash",
+        );
+        reject(
+            &format!("π \"\\({fragment})\""),
+            offset + 3,
+            "Ambiguous interpolation slash",
+        );
+        expectHereAndInInterpolation(
+            "f(/)",
+            &[(word, "f"), (symbol, "("), (symbol, "/"), (symbol, ")")],
+        );
+    }
+    reject("\"\\(f(/, [))\"", 9, "Mismatched interpolation delimiter");
+}
+
+#[test]
+fn multilineOperatorArgumentsKeepAllCommentsAndPhysicalBreaks() {
+    for ending in ["\n", "\r", "\r\n"] {
+        let body = format!("apply(/+ // ){ending} /*(*/ /*)*/ )");
+        let source = format!("\"\"\"{ending}\\({body}){ending}\"\"\"");
+        expect(
+            &source,
+            &[
+                (stringDelimiter, "\"\"\""),
+                (stringLayout, ending),
+                (stringDelimiter, "\\"),
+                (symbol, "("),
+                (word, "apply"),
+                (symbol, "("),
+                (symbol, "/+"),
+                (whitespace, " "),
+                (comment, "// )"),
+                (whitespace, &format!("{ending} ")),
+                (comment, "/*(*/"),
+                (whitespace, " "),
+                (comment, "/*)*/"),
+                (whitespace, " "),
+                (symbol, ")"),
+                (symbol, ")"),
+                (stringLayout, ending),
+                (stringDelimiter, "\"\"\""),
+            ],
+        );
+        reject(
+            &format!("\"\\({body})\""),
+            16,
+            "Line break in interpolation",
+        );
+        reject("\"\\(apply(/+ // )", 9, "Ambiguous interpolation slash");
+    }
+    let nested = format!("{}{}", "/*".repeat(4096), "*/".repeat(4096));
+    expectHereAndInInterpolation(
+        &format!("f(/+{nested})"),
+        &[
+            (word, "f"),
+            (symbol, "("),
+            (symbol, "/+"),
+            (comment, &nested),
+            (symbol, ")"),
+        ],
+    );
+}

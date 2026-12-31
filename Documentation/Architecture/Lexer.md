@@ -82,7 +82,7 @@ A postfix operator or a member such as `value.in` leaves an operand on the left.
 The markers in `try!` and `try?` still allow a value. So do `while`, `switch` and `where`.
 BareSlash keeps an entire spaced binary operator such as `-/+/` together after an operand.
 Raw tabs interrupt a bare pattern. Nested character classes protect internal closing parentheses.
-The scanner accepts compact division and rejects ambiguous detached slashes inside interpolations.
+The scanner accepts compact division. It rejects unresolved detached slashes inside interpolations.
 A prefix before a slash cannot suppress this check.
 It does not validate regex syntax. The boundary rules still check for ambiguous directives at the opening slash.
 
@@ -111,3 +111,19 @@ The body scan uses constant additional space. Each candidate consumes a distinct
 It does not parse the regex language or validate matches.
 Tests vary the delimiter count, escape parity, line endings, controls and incomplete closers.
 Command tests check casts, directive markers and preservation of verified line endings.
+
+## Slash operators in arguments
+
+Swift accepts `[1, 2].reduce(1, /)` inside a string interpolation.
+The slash names the operator passed as the second argument.
+A complete bare regex takes precedence. A comma between its two slashes stays inside the regex.
+
+A slash that cannot complete a pattern can be part of an operator argument.
+The scanner checks the preceding argument separator and the innermost open delimiter.
+The argument can start at the interpolation, after an opening parenthesis, after a label colon or after a comma.
+It must end at the next comma or closing parenthesis. The scanner looks past spaces and comments without removing them.
+A comment still has its original span. A line break in whitespace still fails a single-line interpolation.
+The scan still rejects ambiguous prefixes such as a slash followed by a name without a closing slash.
+
+Generated cases combine operator spellings, comments and horizontal whitespace.
+The command tests check later findings, unresolved slashes and exact bytes after a verified fix.

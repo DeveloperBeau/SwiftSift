@@ -47,7 +47,11 @@ impl<'a> Scanner<'a> {
         let mut closing = Vec::new();
         let mut numbers = NumberContext::expression;
         let mut isAttached = false;
-        let mut context = PatternContext::value;
+        let mut context = if depth == 0 {
+            PatternContext::value
+        } else {
+            PatternContext::argument
+        };
         while self.offset < self.source.len() {
             let start = self.offset;
             let text = &self.source[start..];
@@ -128,7 +132,11 @@ impl<'a> Scanner<'a> {
                             _ => "}",
                         });
                     }
+                    // Swift can pass an operator as an argument, including at the interpolation root.
                     _ if isAmbiguous
+                        && !(matches!(context, PatternContext::argument)
+                            && matches!(closing.last(), None | Some(&")"))
+                            && endsArgument(&text[width..]))
                         && self
                             .output
                             .last()
@@ -180,11 +188,11 @@ fn fragment(
     if text.starts_with("#!") && !isFirst {
         return Err("Misplaced script header");
     }
-    if text.starts_with("//") || text.starts_with("#!") {
-        return Ok((comment, text.find(['\r', '\n']).unwrap_or(text.len())));
+    if text.starts_with("#!") {
+        return Ok((comment, lineWidth(text)));
     }
-    if text.starts_with("/*") {
-        return Ok((comment, commentWidth(text)?));
+    if let Some(width) = leadingComment(text) {
+        return Ok((comment, width?));
     }
     if isStrayTerminator(text) {
         return Err("Unexpected comment terminator");
@@ -235,6 +243,32 @@ fn fragment(
         return Ok((symbol, 1));
     }
     Ok((unknown, first.len_utf8()))
+}
+
+// Look past trivia without consuming the tokens needed for line and directive checks.
+fn endsArgument(mut text: &str) -> bool {
+    loop {
+        text = text.trim_start_matches(Characters::isSpace);
+        match leadingComment(text) {
+            Some(Ok(width)) => text = &text[width..],
+            Some(Err(_)) => return false,
+            None => return text.starts_with([',', ')']),
+        }
+    }
+}
+
+fn leadingComment(text: &str) -> Option<Result<usize, &'static str>> {
+    if text.starts_with("//") {
+        Some(Ok(lineWidth(text)))
+    } else if text.starts_with("/*") {
+        Some(commentWidth(text))
+    } else {
+        None
+    }
+}
+
+fn lineWidth(text: &str) -> usize {
+    text.find(['\r', '\n']).unwrap_or(text.len())
 }
 
 // In an operator followed by a comment the slash belongs to the comment.

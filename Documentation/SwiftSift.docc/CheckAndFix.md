@@ -89,7 +89,8 @@ Selected checks also accept hash-delimited patterns such as `#/a/b/#` and `##/a/
 Apparent keywords and directive markers inside the pattern are data.
 A multiline pattern needs a closing delimiter on its own line.
 The scan does not validate the entire Swift or regex grammar. A bare regex next to a keyword can look like code.
-Scanner errors and ambiguous directives stop processing that file.
+Inside a string interpolation you can pass a slash operator to a call such as `reduce(1, /)`.
+An unresolved slash or an ambiguous directive stops processing that file.
 A comment containing the selected family's directive marker returns an error, even inside an interpolation.
 The same marker in ordinary string text is data.
 An interpolation can nest up to 32 levels. Each expression can contain up to 1024 nested delimiters.
