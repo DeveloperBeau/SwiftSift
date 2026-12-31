@@ -5,9 +5,11 @@ Sift runs locally without a separate linter or formatter.
 
 **Current scope**
 
-The CLI supports simple bindings and repeated plain imports.
-It rejects unsupported syntax. Use `sift rules` to inspect native profiles.
-The `--rule` option runs one of four file boundary checks. The other listed rules are not yet available as individual checks.
+Without `--rule`, the CLI checks simple bindings and repeated plain imports.
+It rejects unsupported declarations. Use `sift rules` to inspect native profiles.
+The `--rule` option runs one of seven checks. Four can change file boundaries or line endings.
+Three report forced casts, forced tries and switch fallthrough without rewriting code.
+The remaining selections are unavailable as individual checks.
 See the [rule register](Documentation/Architecture/Rules.md) and [parser boundaries](Documentation/Architecture/Parser.md).
 
 [Installation](Documentation/Installation.md) · [Swift-DocC guide](Documentation/SwiftSift.docc/SwiftSift.md) · [Example projects](Examples/README.md)
@@ -31,11 +33,12 @@ A second fix skips the write. Sift reports repeated imports and leaves them in p
 To check one rule on its own, use a qualified name.
 
 ```sh
+./target/release/sift check --rule lint/forceTry --reporter xcode -- target/Example.swift
 ./target/release/sift check --rule lint/trailingNewline --reporter json -- target/Example.swift
 ./target/release/sift fix --rule format/linebreaks -- target/Example.swift
 ```
 
-The [command guide](Documentation/SwiftSift.docc/CheckAndFix.md) lists the four names, safe corrections and limits.
+The [command guide](Documentation/SwiftSift.docc/CheckAndFix.md) lists the names, safe corrections and limits.
 
 ## Choose when to run
 
@@ -52,7 +55,9 @@ The [command guide](Documentation/SwiftSift.docc/CheckAndFix.md) lists the four 
 
 With no rule option, warnings and errors go to standard error.
 [Status 0](Documentation/SwiftSift.docc/Diagnostics.md) means clean, 1 means findings remain and 2 means a check failed.
-A selected lint warning returns 0. A selected format difference returns 1. JSON goes to standard output.
+
+With `--rule`, a lint warning returns 0 and a format difference returns 1.
+A forced cast or forced try returns 2. JSON goes to standard output. Check standard error for failed files.
 Each file is independent. Review the [file replacement limits](Documentation/Architecture/LocalFiles.md) before running fixes.
 
 ## Open the documentation

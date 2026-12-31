@@ -29,8 +29,9 @@ const Help: &str = concat!(
     "       sift --help\n",
     "       sift --version\n\n",
     "Use rules to list selections and conflict preferences without checking sources.\n",
-    "Use --rule to select lint/leadingWhitespace, lint/trailingNewline,\n",
-    "format/linebreakAtEndOfFile or format/linebreaks.\n",
+    "Select one check with --rule. Read-only checks are lint/forceCast,\n",
+    "lint/forceTry and lint/fallthrough. Fixable checks are lint/leadingWhitespace,\n",
+    "lint/trailingNewline, format/linebreakAtEndOfFile and format/linebreaks.\n",
     "check reports findings without writing.\n",
     "fix applies verified edits and reports remaining findings.\n"
 );
@@ -244,7 +245,7 @@ fn selectedRuleErrorsPrecedeEverySourceRead() {
             "Unsupported rule name.",
         ),
         (
-            vec!["fix", "--rule", "lint/forceCast", "A"],
+            vec!["fix", "--rule", "lint/force_cast", "A"],
             "Unsupported rule name.",
         ),
         (

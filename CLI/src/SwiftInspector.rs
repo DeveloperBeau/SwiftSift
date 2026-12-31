@@ -1,7 +1,8 @@
 use crate::Coordinates::Position;
+use crate::SelectionMode::SelectedRule;
 use Domain::Checking;
 use EditSafety::Inspecting;
-use Entities::{Analysis, BoundaryRule, Inspection, SyntaxFailure};
+use Entities::{Analysis, Inspection, SyntaxFailure};
 use Lexer::Lexer;
 use Parser::Parser;
 use Rules::Rules;
@@ -11,7 +12,7 @@ pub(super) struct SwiftInspector {
     lexer: Lexer,
     parser: Parser,
     rules: Rules,
-    boundary: Option<BoundaryRule>,
+    selected: Option<SelectedRule>,
     isOriginal: Cell<bool>,
     failure: Cell<Option<Position>>,
 }
@@ -21,13 +22,13 @@ impl SwiftInspector {
         lexer: Lexer,
         parser: Parser,
         rules: Rules,
-        boundary: Option<BoundaryRule>,
+        selected: Option<SelectedRule>,
     ) -> Self {
         Self {
             lexer,
             parser,
             rules,
-            boundary,
+            selected,
             isOriginal: Cell::new(true),
             failure: Cell::new(None),
         }
@@ -48,14 +49,22 @@ impl Inspecting for SwiftInspector {
             }
             error.reason
         };
-        let tokens = if self.boundary.is_some() {
+        let tokens = if self.selected.is_some() {
             self.lexer.scanForRules(source)
         } else {
             self.lexer.scan(source)
         }
         .map_err(describe)?;
-        let (statements, analysis) = if let Some(rule) = self.boundary {
-            (vec![], self.rules.boundaryAnalysis(source, &tokens, rule)?)
+        let (statements, analysis) = if let Some(rule) = self.selected {
+            let analysis = match rule {
+                SelectedRule::boundary(name) => {
+                    self.rules.boundaryAnalysis(source, &tokens, name)?
+                }
+                SelectedRule::diagnostic(name) => {
+                    self.rules.diagnosticAnalysis(source, &tokens, name)?
+                }
+            };
+            (vec![], analysis)
         } else {
             let statements = self.parser.parse(source, &tokens).map_err(describe)?;
             let analysis = self.rules.analysis(source, &statements)?;

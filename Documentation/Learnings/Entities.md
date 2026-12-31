@@ -47,3 +47,9 @@
 - Trap. A qualified name, a diagnostic identifier and a displayed title can each use a different spelling.
 - Evidence. The trailing newline check uses `lint/trailingNewline`, `trailing_newline` and `Trailing Newline`.
 - Rule. Keep all three spellings on one value and reject a name from the wrong family.
+
+## Lint severity
+
+- Trap. A read-only rule can report an error or a warning.
+- Evidence. The forced cast and forced try examples both report Error. The fallthrough example reports Warning.
+- Rule. Keep the default severity with the rule identity. Decide whether to change the file separately.

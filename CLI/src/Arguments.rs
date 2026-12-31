@@ -1,4 +1,4 @@
-use Entities::BoundaryRule;
+use crate::SelectionMode::SelectedRule;
 use std::collections::BTreeSet;
 use std::ffi::OsString;
 
@@ -10,8 +10,9 @@ pub(super) const Usage: &str = concat!(
     "       sift --help\n",
     "       sift --version\n\n",
     "Use rules to list selections and conflict preferences without checking sources.\n",
-    "Use --rule to select lint/leadingWhitespace, lint/trailingNewline,\n",
-    "format/linebreakAtEndOfFile or format/linebreaks.\n",
+    "Select one check with --rule. Read-only checks are lint/forceCast,\n",
+    "lint/forceTry and lint/fallthrough. Fixable checks are lint/leadingWhitespace,\n",
+    "lint/trailingNewline, format/linebreakAtEndOfFile and format/linebreaks.\n",
     "check reports findings without writing.\n",
     "fix applies verified edits and reports remaining findings."
 );
@@ -20,8 +21,8 @@ pub(super) enum Arguments {
     help,
     version,
     rules(Option<String>),
-    check(Vec<String>, Option<BoundaryRule>, bool),
-    fix(Vec<String>, Option<BoundaryRule>),
+    check(Vec<String>, Option<SelectedRule>, bool),
+    fix(Vec<String>, Option<SelectedRule>),
 }
 
 impl Arguments {
@@ -71,7 +72,7 @@ impl Arguments {
                             return Err("Expected a single rule.");
                         }
                         let name = inputs.next().ok_or("Expected a qualified rule name.")??;
-                        rule = Some(BoundaryRule::named(&name).ok_or("Unsupported rule name.")?);
+                        rule = Some(SelectedRule::named(&name).ok_or("Unsupported rule name.")?);
                         continue;
                     }
                     "--reporter" => {

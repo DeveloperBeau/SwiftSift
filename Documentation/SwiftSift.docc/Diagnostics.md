@@ -37,9 +37,11 @@ The highest status wins across the batch. Findings and errors use standard error
 ### Read a selected check
 
 When you pass `--rule`, the command follows the selected family's reporting convention.
-The Xcode reporter is the default. Lint warnings go to standard output and return 0.
+The Xcode reporter is the default. Lint findings go to standard output.
+Warnings return 0. Forced casts and forced tries return 2.
 Formatting differences appear as errors on standard error and return 1.
-Each points to column one of the affected line. File and analysis errors still return 2.
+Boundary findings point to column one. Keyword findings use the one-based UTF-8 byte column.
+File and analysis errors use standard error and return 2.
 
 Add `--reporter json` to a selected check for one array on standard output.
 For example, checking a single line with no ending under `lint/trailingNewline` gives this record.
@@ -58,9 +60,15 @@ For example, checking a single line with no ending under `lint/trailingNewline` 
 ]
 ```
 
+Keyword records have a numeric character field and a Warning or Error severity.
+The character counts UTF-16 units from one and excludes the initial byte order mark.
+For keyword findings, the JSON report counts CR and LF separately.
+Xcode output counts CRLF as one line break.
+
 Format records contain only the first four fields. A failing format check also prints a summary on standard error.
 A clean check prints `[]`. Check the status before consuming the array.
-Status 2 can leave incomplete results, even if the array is empty.
+Status 2 can mean an error finding or a failed check. Inspect standard error and the complete JSON array.
+A file error or a failed output stream can leave incomplete results.
 A fix accepts no reporter and writes nothing on success.
 
 ### Locate an error

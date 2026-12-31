@@ -6,6 +6,8 @@ mod Diagnostics;
 mod Options;
 #[path = "RuleReporter.rs"]
 mod Reporting;
+#[path = "SelectedRule.rs"]
+mod SelectionMode;
 #[path = "SwiftInspector.rs"]
 mod Swift;
 #[path = "Verifier.rs"]
@@ -21,6 +23,7 @@ use Parser::Parser;
 use Preferences::Selection;
 use Reporting::RuleReporter;
 use Rules::Rules;
+use SelectionMode::SelectedRule;
 use Swift::SwiftInspector;
 use Verification::Verifier;
 use std::ffi::OsString;
@@ -68,16 +71,23 @@ fn execute(
     let mut status = 0;
     for path in paths {
         let inspector = SwiftInspector::new(Lexer, Parser, Rules, rule);
-        let verifier = Verifier(EditPlanner::new(&inspector), rule);
         let check = CheckJob::new(reader, &inspector);
-        let fix = FixJob::new(reader, &verifier, writer);
-        let result = if willFix {
-            fix.run(&path)
-                .map(|revised| reporter.report(&path, &revised.source, &revised.findings))
-        } else {
+        let result = if !willFix {
             check.run(&path).map(|checked| {
                 reporter.report(&path, checked.source(), &checked.analysis().findings)
             })
+        } else if matches!(rule, Some(SelectedRule::diagnostic(_))) {
+            // A lint-only fix validates the original revision and never requests a writer.
+            check.run(&path).map(|_| Ok(0))
+        } else {
+            let boundary = match rule {
+                Some(SelectedRule::boundary(name)) => Some(name),
+                _ => None,
+            };
+            let verifier = Verifier(EditPlanner::new(&inspector), boundary);
+            FixJob::new(reader, &verifier, writer)
+                .run(&path)
+                .map(|revised| reporter.report(&path, &revised.source, &revised.findings))
         };
 
         let fileStatus = match result {

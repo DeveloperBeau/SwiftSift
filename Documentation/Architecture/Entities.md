@@ -36,3 +36,10 @@ A segment carries content. Layout covers framing line breaks, stripped indentati
 All three roles keep their exact source bytes.
 Token.mayStartRegex checks each slash in an operator for a following byte other than plain whitespace.
 Its tests cover multiple slashes, multibyte prefixes, mismatched buffers and all token roles.
+
+## Read-only lint checks
+
+DiagnosticRule names a rule that has no automatic correction.
+It maps each qualified selection to its stable report identifier, title and default severity.
+The diagnostic rule tests interleave valid names, misspellings, other families and generated insertions.
+See the [rule register](Rules.md) for the supported selections.

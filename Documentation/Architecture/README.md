@@ -1,16 +1,16 @@
 # Architecture
 
-- [Entities](Entities.md) is current. It covers source offsets, token coverage, rule identities and check results.
+- [Entities](Entities.md) is current. It covers source offsets, token coverage, rule identities, lint severities and check results.
 - [Domain](Domain.md) is current. It covers source reading, analysis and guarded replacement.
 - [Lexer](Lexer.md) is current. It covers Swift names, numbers, quoted text, interpolation, bare patterns, error offsets and source preservation.
 - [Parser](Parser.md) is current. It covers top-level declarations and conditional positions.
 - [Preferences](Preferences.md) is current. It covers native rule lists and conflict preferences.
-- [Rules](Rules.md) is current. It includes the rule register, file boundaries and finding ranges.
+- [Rules](Rules.md) is current. It includes the rule register, file boundaries, keyword checks and finding ranges.
 - [EditSafety](EditSafety.md) is current. It covers assignment and file boundary verification.
 - [LocalFiles](LocalFiles.md) is current. It covers guarded source reads and replacements.
 - [Check](Check.md) is current. It covers read-only checks.
 - [Fix](Fix.md) is current. It covers verified per-file publication.
-- [CLI](CLI.md) is current. It covers the sift command, selected checks, JSON output and diagnostic positions.
+- [CLI](CLI.md) is current. It covers the sift command, selected checks, JSON output and reporter coordinates.
 - [Policy](Policy.md) is current. It covers Rust checks, documentation links and registers.
 - [RustSyntax](RustSyntax.md) is current. It covers the local Rust syntax visitor.
 - [RuleLab](RuleLab.md) is current. It covers the Swift fixture catalog, native selections, lint errors, process audits, benchmarks and comparator.
