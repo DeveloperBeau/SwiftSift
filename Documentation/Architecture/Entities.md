@@ -44,3 +44,9 @@ DiagnosticRule names a rule that has no automatic correction.
 It maps each qualified selection to its stable report identifier, title and default severity.
 The diagnostic rule tests interleave valid names, misspellings, other families and generated insertions.
 See the [rule register](Rules.md) for the supported selections.
+
+## Qualified names
+
+BoundaryRule and DiagnosticRule each enumerate their executable cases in a fixed order.
+Each case owns its qualified selection name. Name lookup compares the entire spelling.
+Tests check both orders, every name, source identifiers, wrong families, truncations and single-character insertions or deletions.

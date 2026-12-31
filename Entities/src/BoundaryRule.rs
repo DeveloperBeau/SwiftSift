@@ -12,14 +12,28 @@ pub enum BoundaryRule {
 }
 
 impl BoundaryRule {
-    /// Resolves an exact, family-qualified native name.
+    /// Every rule in this family that can run on its own.
+    pub const All: [Self; 4] = [
+        Self::leadingWhitespace,
+        Self::trailingNewline,
+        Self::linebreakAtEndOfFile,
+        Self::linebreaks,
+    ];
+
+    /// Resolves a family-qualified selection with exact native spelling.
     pub fn named(name: &str) -> Option<Self> {
-        match name {
-            "lint/leadingWhitespace" => Some(Self::leadingWhitespace),
-            "lint/trailingNewline" => Some(Self::trailingNewline),
-            "format/linebreakAtEndOfFile" => Some(Self::linebreakAtEndOfFile),
-            "format/linebreaks" => Some(Self::linebreaks),
-            _ => None,
+        Self::All
+            .into_iter()
+            .find(|rule| rule.qualifiedName() == name)
+    }
+
+    /// The family and native key used for an explicit selection.
+    pub fn qualifiedName(self) -> &'static str {
+        match self {
+            Self::leadingWhitespace => "lint/leadingWhitespace",
+            Self::trailingNewline => "lint/trailingNewline",
+            Self::linebreakAtEndOfFile => "format/linebreakAtEndOfFile",
+            Self::linebreaks => "format/linebreaks",
         }
     }
 

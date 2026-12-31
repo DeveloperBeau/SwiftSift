@@ -3,6 +3,15 @@ use Entities::BoundaryRule::{self, *};
 
 #[test]
 fn qualifiedNamesPreserveTheirFamilyTitlesAndIdentifiers() {
+    assert_eq!(
+        BoundaryRule::All,
+        [
+            leadingWhitespace,
+            trailingNewline,
+            linebreakAtEndOfFile,
+            linebreaks
+        ]
+    );
     for (name, rule, identifier, title) in [
         (
             "lint/leadingWhitespace",
@@ -25,8 +34,17 @@ fn qualifiedNamesPreserveTheirFamilyTitlesAndIdentifiers() {
         ("format/linebreaks", linebreaks, "linebreaks", None),
     ] {
         assert_eq!(BoundaryRule::named(name), Some(rule));
+        assert_eq!(rule.qualifiedName(), name);
         assert_eq!(rule.identifier(), identifier);
         assert_eq!(rule.title(), title);
+        for cut in 0..name.len() {
+            let mut shortened = name.to_owned();
+            shortened.remove(cut);
+            for fragment in [&name[..cut], &name[cut + 1..], &shortened] {
+                assert_eq!(BoundaryRule::named(fragment), None, "{fragment:?}");
+                assert_eq!(BoundaryRule::named(name), Some(rule));
+            }
+        }
         for index in 0..=name.len() {
             for inserted in ["/", " ", "\0", "é", "Z"] {
                 let mut invalid = name.to_string();
