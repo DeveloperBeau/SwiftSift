@@ -160,6 +160,7 @@ fn potentialRegexStartsUseTheByteAfterEveryOperatorSlash() {
                 whitespace,
                 comment,
                 literal,
+                patternDelimiter,
                 stringDelimiter,
                 stringSegment,
                 stringLayout,

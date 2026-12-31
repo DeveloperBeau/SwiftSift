@@ -510,6 +510,14 @@ fn invalidSelectionsKeepReadableSourcesUntouched() {
 fn lexicalChecksPreserveQuotedNamesExpressionsAndContinuationsOnDisk() {
     for (source, corrected) in [
         (
+            "let r = ##/\r\n  a/#\r  π \"\"\" // swiftformat:disable\r\n  /##\r\n",
+            "let r = ##/\n  a/#\n  π \"\"\" // swiftformat:disable\n  /##\n",
+        ),
+        (
+            "let r = #/try! a as! T fallthrough/# as! Any\r\n",
+            "let r = #/try! a as! T fallthrough/# as! Any\n",
+        ),
+        (
             "let s = \"\\(S().in /+/ y) \\(x! -/+/ y) \\(/a\t/ b)\"\r\n",
             "let s = \"\\(S().in /+/ y) \\(x! -/+/ y) \\(/a\t/ b)\"\n",
         ),
@@ -1713,5 +1721,132 @@ fn aLineBreakCanEndAContextualPrefixBeforeAnActorDeclaration() {
             "fallthrough",
             Some((2, 27)),
         );
+    }
+}
+
+#[test]
+fn onlyExpressionsOutsideHashDelimitedPatternsProduceKeywordFindings() {
+    for count in [1, 2, 3, 9, 64] {
+        let hashes = "#".repeat(count);
+        let regex = format!("{hashes}/try! x as! T fallthrough/{hashes}");
+        for rule in ["forceTry", "forceCast", "fallthrough"] {
+            expectKeyword(&regex, rule, None);
+            expectKeyword(&format!("\"\\({regex})\""), rule, None);
+        }
+        expectKeyword(
+            &format!("{regex} as! Any"),
+            "forceCast",
+            Some((1, 28 + count * 2)),
+        );
+        expectKeyword(
+            &format!("{hashes}//{hashes} as! Any"),
+            "forceCast",
+            Some((1, 4 + count * 2)),
+        );
+        expectKeyword(
+            &format!("\"\\({regex} as! Any)\""),
+            "forceCast",
+            Some((1, 31 + count * 2)),
+        );
+        expectKeyword(&format!("try! f({regex})"), "forceTry", Some((1, 1)));
+        expectKeyword(
+            &format!("case {regex}:\n fallthrough"),
+            "fallthrough",
+            Some((2, 2)),
+        );
+    }
+    expectKeyword(
+        "let r = #/\r\n try! x as! T\r\n /# as! Any",
+        "forceCast",
+        Some((3, 5)),
+    );
+    expectKeyword("let r = #/\n try! x as! T\n /# as! Any", "forceTry", None);
+}
+
+#[test]
+fn recognizedPatternSlashesKeepRealAndQuotedDirectiveMarkersSeparate() {
+    for (rule, family) in [
+        ("lint/trailingNewline", "swiftlint"),
+        ("format/linebreakAtEndOfFile", "swiftformat"),
+    ] {
+        for pattern in [
+            "#/// {marker}/#",
+            "##/\"\"\"/# {marker}/##",
+            "\"\\(#/{marker}/#)\"",
+        ] {
+            let marker = format!("{family}:disable all");
+            let source = pattern.replace("{marker}", &marker);
+            let files = Files::new(&[("A", &source)], None);
+            let fix = ["fix", "--rule", rule, "A"];
+            assert_eq!(files.run(&fix), (0, String::new()));
+            assert_eq!(files.contents("A"), format!("{source}\n"));
+            assert_eq!(
+                files.calls(),
+                ["read A", &format!("write A {source} -> {source}\n")]
+            );
+            assert_eq!(files.run(&fix), (0, String::new()));
+            assert_eq!(files.calls(), ["read A"]);
+
+            let disabled = format!("{source} // {marker}");
+            let blocked = Files::new(&[("A", &disabled)], None);
+            assert_eq!(
+                blocked.run(&fix),
+                (
+                    2,
+                    "A: error: Unsupported rule directive in a comment\n".into()
+                )
+            );
+            assert_eq!(blocked.contents("A"), disabled);
+            assert_eq!(blocked.calls(), ["read A"]);
+        }
+    }
+}
+
+#[test]
+fn invalidHashDelimitedPatternsAbortBeforeAnyFindingsOrWrites() {
+    for (suffix, message) in [
+        ("##/abc/#", "Unterminated regex literal"),
+        ("#/x/##", "Excess regex closing hashes"),
+        ("#/\n x/#", "Misplaced multiline regex delimiter"),
+    ] {
+        let source = format!("try! f()\r\n{suffix}");
+        let failure = format!("A:2:1: error: {message} at byte 10\n");
+        for rule in ["lint/forceTry", "format/linebreaks"] {
+            let files = Files::new(&[("A", &source)], None);
+            assert_eq!(
+                selected(
+                    &files,
+                    &["check", "--rule", rule, "--reporter", "json", "A"]
+                ),
+                (2, "[]\n".into(), failure.clone())
+            );
+            assert_eq!(
+                files.run(&["fix", "--rule", rule, "A"]),
+                (2, failure.clone())
+            );
+            assert_eq!(files.calls(), ["read A", "read A"]);
+            assert_eq!(files.contents("A"), source);
+        }
+    }
+    let files = Files::new(&[("A", "let a=1\nlet r = #/x/#")], None);
+    assert_eq!(
+        files.run(&["fix", "A"]),
+        (
+            2,
+            "A:2:9: error: Unsupported regex delimiter at byte 16\n".into()
+        )
+    );
+    assert_eq!(files.calls(), ["read A"]);
+    assert_eq!(files.contents("A"), "let a=1\nlet r = #/x/#");
+}
+
+#[test]
+fn multilinePatternEscapesCannotConcealInterveningSwiftCode() {
+    for ending in ["\n", "\r", "\r\n"] {
+        let pattern = format!("#/{ending}x\\{ending}/#");
+        let source = format!("let a = {pattern}{ending}try! f(){ending}let b = {pattern}");
+        expectKeyword(&source, "forceTry", Some((4, 1)));
+        expectKeyword(&source, "forceCast", None);
+        expectKeyword(&source, "fallthrough", None);
     }
 }

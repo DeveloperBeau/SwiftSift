@@ -337,3 +337,40 @@ fn conditionalAccessHasABoundedStackAndKeepsOnlyItsOwnOperand() {
     series.extend([(word, "as"), (symbol, "!")]);
     positions(&series, forceCast, &[]);
 }
+
+#[test]
+fn theClosingPatternDelimiterProvidesAnOperandEvenWithoutABody() {
+    for width in [1, 2, 3, 7, 31, 128] {
+        let marks = "#".repeat(width);
+        for (body, bytes) in [
+            ("", 0),
+            ("try! v as! Int fallthrough", 26),
+            ("π", 2),
+            ("fallthrough", 11),
+        ] {
+            let mut pattern = vec![(patternDelimiter, marks.as_str()), (patternDelimiter, "/")];
+            if !body.is_empty() {
+                pattern.push((literal, body));
+            }
+            pattern.extend([(patternDelimiter, "/"), (patternDelimiter, marks.as_str())]);
+            for rule in [forceCast, forceTry, fallthrough] {
+                positions(&pattern, rule, &[]);
+            }
+            let offset = 3 + 2 * width + bytes;
+            for (mark, expected) in [("!", true), ("?", false), ("!", true)] {
+                let mut expression = pattern.clone();
+                expression.extend([
+                    (whitespace, " "),
+                    (word, "as"),
+                    (symbol, mark),
+                    (whitespace, " "),
+                    (word, "T"),
+                ]);
+                let span = [(offset, offset + 2)];
+                positions(&expression, forceCast, if expected { &span } else { &[] });
+                positions(&expression, forceTry, &[]);
+                positions(&expression, fallthrough, &[]);
+            }
+        }
+    }
+}

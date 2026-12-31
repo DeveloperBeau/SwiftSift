@@ -113,3 +113,15 @@
 - Trap. A binary operator can contain two slashes. A keyword can also name a member.
 - Evidence. Swift 6 accepts a custom infix operator containing slashes after `x!` and `S().in`. The same slashes can delimit a pattern after `while`. The compiler treats a raw tab as a separator in a prefix expression followed by division.
 - Rule. Track the previous operand and the full operator width. Keep the contexts for member names, postfix operators and `try?` separate. Reject unresolved slashes before they can hide an interpolation boundary.
+
+## Delimiters in regex text
+
+- Trap. A slash or comment opener in a pattern can look like a closing delimiter or a directive.
+- Evidence. SwiftParser keeps a slash with too few hashes inside a pattern. It also keeps an escaped slash followed by a full hash run.
+- Rule. Check both the backslash count and the opening hash count before closing the token.
+
+## Tabs in patterns
+
+- Trap. Multiline layout and a raw control in a single line have different meanings.
+- Evidence. The Swift 6.4.4 compiler accepted leading tabs and multiline tabs. It rejected an internal tab after ordinary text in a single-line pattern. SwiftParser also diagnosed a leading single-line tab.
+- Rule. Follow compiler acceptance for the leading layout. Keep the original bytes in the pattern token.

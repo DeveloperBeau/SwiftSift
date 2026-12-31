@@ -4,10 +4,10 @@ Lexer depends only on [Entities](Entities.md). It scans a UTF-8 buffer without a
 
 1. Classify the leading scalar using the [Swift lexical grammar](https://docs.swift.org/swift-book/documentation/the-swift-programming-language/lexicalstructure/). Group identifiers, operators, numeric literals and whitespace. Keep the leading byte order mark separate.
 2. Treat `#!` on the first line at byte zero or immediately after an initial byte order mark as a line comment. Reject misplaced script headers. Recognize comments before operator runs. A comment can start immediately after an operator ending in a star. Count nested block delimiters without recursion. Leave the newline after a line comment for the next token.
-3. Match quoted text and hash delimiters. Recognize simple escapes and Unicode scalars. Report invalid escapes, unclosed comments or strings and extended regex delimiters at their starting byte.
+3. Match quoted text and hash delimiters. Recognize simple escapes and Unicode scalars. Report invalid escapes and unclosed comments or strings at their starting byte. The declaration scan rejects hash-delimited regex literals.
 4. Separate a pound macro from its name. Group the seven directive keywords listed below. Preserve unclassified characters as unknown tokens.
 
-This is a scanner for a subset. It does not establish valid Swift syntax. The declaration scan keeps a whole string as one token and does not validate multiline indentation. It rejects interpolation, line continuations and backtick identifiers. Generic type endings and key paths can combine punctuation that SwiftParser splits in context. A slash can be ambiguous outside the supported single-line patterns. Keep unsupported syntax out of edits.
+This is a scanner for a subset. It does not establish valid Swift syntax. The declaration scan keeps a whole string as one token and does not validate multiline indentation. It rejects interpolation, line continuations and backtick identifiers. Generic type endings and key paths can combine punctuation that SwiftParser splits in context. A bare slash can be ambiguous outside the supported single-line patterns. Keep unsupported syntax out of edits.
 
 For hash-delimited strings, only three opening quotes immediately followed by a line break start a multiline string. Treat U+FFF9 through U+FFFD as unknown outside comments and strings. The Swift book includes them in the identifier range. Apple Swift 6.4.4 rejects them in identifiers.
 
@@ -89,3 +89,25 @@ It does not validate regex syntax. The boundary rules still check for ambiguous 
 QuotedSource tests check exact spans, physical and escaped line endings, nested comments, regex literals, refusal offsets and both limits.
 Generated fragments combine raw delimiters, mixed line endings, incomplete interpolations and Unicode.
 The command tests distinguish directives in comments from markers in quoted text.
+
+## Hash-delimited regex literals
+
+Only scanForRules accepts a regex that begins with one or more hashes followed by a slash.
+The opening hashes, opening slash, closing slash and closing hashes have the patternDelimiter role.
+A nonempty body is one literal token. An empty body creates no empty span.
+
+The first unescaped slash followed by enough hashes closes the pattern.
+A shorter hash run stays in the body. An extra closing hash fails the scan.
+An odd number of backslashes before the slash protects it. An even number leaves it active.
+Comment openers, quotes, parentheses and apparent interpolation in the body remain pattern text.
+
+A line break after the opening slash and optional spaces or horizontal tabs starts a multiline pattern.
+The closing delimiter must be on a line with only spaces or tabs before it.
+A single-line interpolation cannot contain that physical line break.
+The scanner accepts leading tabs and multiline tabs. It rejects an internal tab in a single-line pattern.
+Other ASCII controls fail at their original byte offsets.
+
+The body scan uses constant additional space. Each candidate consumes a distinct run of hashes.
+It does not parse the regex language or validate matches.
+Tests vary the delimiter count, escape parity, line endings, controls and incomplete closers.
+Command tests check casts, directive markers and preservation of verified line endings.

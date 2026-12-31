@@ -385,7 +385,6 @@ fn incompleteStringsAndMismatchedInterpolationsReportTheirOriginalOffsets() {
         ("\"\\(x + \"foo", 7, "Unterminated string"),
         ("\"\\(/(abc))\"", 3, "Ambiguous interpolation slash"),
         ("\"\\(x /y)\"", 5, "Ambiguous interpolation slash"),
-        ("\"\\(#/a/#)\"", 3, "Unsupported regex delimiter"),
         ("\"\\(`a)\"", 3, "Unterminated backtick identifier"),
         ("\"\\(f([x}))\"", 7, "Mismatched interpolation delimiter"),
     ] {
@@ -1305,4 +1304,312 @@ fn aNonExpressionSeparatorKeepsAnOperatorIntact() {
             (symbol, "/"),
         ],
     );
+}
+
+#[test]
+fn hashDelimitedPatternsKeepTheSlashesAndEachHashRunSeparate() {
+    for count in [1, 2, 3, 7, 31, 128, 4096] {
+        let hashes = "#".repeat(count);
+        let shorter = "#".repeat(count - 1);
+        let partial = format!("a/{shorter}b");
+        let protected = format!("a\\/{hashes}b");
+        for pattern in [
+            "a",
+            " ",
+            " \t",
+            "\tπ",
+            "🐝",
+            "a/b",
+            "()",
+            "[)]",
+            "/*",
+            "//",
+            "\"\"\"",
+            "try! e as! Int fallthrough",
+            "\\\\",
+            "\\(x)",
+            &partial,
+            &protected,
+        ] {
+            let source = format!("{hashes}/{pattern}/{hashes}");
+            expect(
+                &source,
+                &[
+                    (patternDelimiter, &hashes),
+                    (patternDelimiter, "/"),
+                    (literal, pattern),
+                    (patternDelimiter, "/"),
+                    (patternDelimiter, &hashes),
+                ],
+            );
+            assert_eq!(
+                Lexer.tokens(&source),
+                Err("Unsupported regex delimiter at byte 0".into())
+            );
+            reject(&format!("π {source}#"), 3, "Excess regex closing hashes");
+            reject(
+                &format!("π {hashes}/{pattern}/{shorter}"),
+                3,
+                "Unterminated regex literal",
+            );
+        }
+        expect(
+            &format!("{hashes}//{hashes}"),
+            &[
+                (patternDelimiter, &hashes),
+                (patternDelimiter, "/"),
+                (patternDelimiter, "/"),
+                (patternDelimiter, &hashes),
+            ],
+        );
+    }
+}
+
+#[test]
+fn onlyAnUnescapedSlashWithEnoughHashesCanCloseAPattern() {
+    for count in 0..=32 {
+        let escapes = "\\".repeat(count);
+        let head = format!("##/🙂{escapes}/##");
+        if count % 2 == 0 {
+            let body = format!("🙂{escapes}");
+            expect(
+                &head,
+                &[
+                    (patternDelimiter, "##"),
+                    (patternDelimiter, "/"),
+                    (literal, &body),
+                    (patternDelimiter, "/"),
+                    (patternDelimiter, "##"),
+                ],
+            );
+        } else {
+            reject(&head, 0, "Unterminated regex literal");
+            let body = format!("🙂{escapes}/##one/#two");
+            expect(
+                &format!("{head}one/#two/##"),
+                &[
+                    (patternDelimiter, "##"),
+                    (patternDelimiter, "/"),
+                    (literal, &body),
+                    (patternDelimiter, "/"),
+                    (patternDelimiter, "##"),
+                ],
+            );
+        }
+    }
+    let marks = "#".repeat(4096);
+    let pattern = format!("/{}x", "#".repeat(4095)).repeat(128);
+    expect(
+        &format!("{marks}/{pattern}/{marks}"),
+        &[
+            (patternDelimiter, &marks),
+            (patternDelimiter, "/"),
+            (literal, &pattern),
+            (patternDelimiter, "/"),
+            (patternDelimiter, &marks),
+        ],
+    );
+}
+
+#[test]
+fn multilinePatternsKeepLayoutAndRequireAnIndentedClosingLine() {
+    for start in ["", " ", "\t", "  \t "] {
+        for gap in ["\n", "\r", "\r\n"] {
+            for prefix in ["", " ", "\t ", "\t\t"] {
+                let body = format!("{start}{gap}π\t \"\"\"\\{gap}  x{gap}{prefix}");
+                expect(
+                    &format!("#/{body}/#"),
+                    &[
+                        (patternDelimiter, "#"),
+                        (patternDelimiter, "/"),
+                        (literal, &body),
+                        (patternDelimiter, "/"),
+                        (patternDelimiter, "#"),
+                    ],
+                );
+                reject(
+                    &format!("a #/{start}{gap}x{prefix}/#"),
+                    2,
+                    "Misplaced multiline regex delimiter",
+                );
+                reject(
+                    &format!("a #/{start}x{gap}{prefix}/#"),
+                    2,
+                    "Unterminated regex literal",
+                );
+                reject(
+                    &format!("a #/{start}x\\{gap}{prefix}/#"),
+                    2,
+                    "Unterminated regex literal",
+                );
+                reject(
+                    &format!("a #/{start}{gap}π{gap}{prefix}/"),
+                    2,
+                    "Unterminated regex literal",
+                );
+                reject(
+                    &format!("a #/{start}{gap}π{gap}{prefix}/##"),
+                    2,
+                    "Excess regex closing hashes",
+                );
+            }
+        }
+    }
+}
+
+#[test]
+fn invalidPatternControlsReportTheOriginalByteWithoutAnyTokens() {
+    for byte in (0u8..32).chain([127]) {
+        if matches!(byte, b'\n' | b'\r') {
+            continue;
+        }
+        let scalar = char::from(byte);
+        reject(
+            &format!("π #/🙂{scalar}/#"),
+            9,
+            "Control character in regex literal",
+        );
+        reject(
+            &format!("π #/🙂\\{scalar}/#"),
+            10,
+            "Control character in regex literal",
+        );
+        if byte != 9 {
+            reject(
+                &format!("π #/\n🙂{scalar}\n/#"),
+                10,
+                "Control character in regex literal",
+            );
+        }
+    }
+}
+
+#[test]
+fn regexDelimitersKeepInterpolationsAndFollowingOperatorsInTheirOwnContext() {
+    expect(
+        "\"\\(#/[)]/#)\"",
+        &[
+            (stringDelimiter, "\""),
+            (stringDelimiter, "\\"),
+            (symbol, "("),
+            (patternDelimiter, "#"),
+            (patternDelimiter, "/"),
+            (literal, "[)]"),
+            (patternDelimiter, "/"),
+            (patternDelimiter, "#"),
+            (symbol, ")"),
+            (stringDelimiter, "\""),
+        ],
+    );
+    expect(
+        "#/x/#!+x",
+        &[
+            (patternDelimiter, "#"),
+            (patternDelimiter, "/"),
+            (literal, "x"),
+            (patternDelimiter, "/"),
+            (patternDelimiter, "#"),
+            (symbol, "!"),
+            (symbol, "+"),
+            (word, "x"),
+        ],
+    );
+    expect(
+        ".#/r/# 1.25",
+        &[
+            (symbol, "."),
+            (patternDelimiter, "#"),
+            (patternDelimiter, "/"),
+            (literal, "r"),
+            (patternDelimiter, "/"),
+            (patternDelimiter, "#"),
+            (whitespace, " "),
+            (literal, "1.25"),
+        ],
+    );
+    expect(
+        "#/r/# -/+/ x",
+        &[
+            (patternDelimiter, "#"),
+            (patternDelimiter, "/"),
+            (literal, "r"),
+            (patternDelimiter, "/"),
+            (patternDelimiter, "#"),
+            (whitespace, " "),
+            (symbol, "-/+/"),
+            (whitespace, " "),
+            (word, "x"),
+        ],
+    );
+    expect(
+        "\"\"\"\n\\(#/\nπ\n/#)\n\"\"\"",
+        &[
+            (stringDelimiter, "\"\"\""),
+            (stringLayout, "\n"),
+            (stringDelimiter, "\\"),
+            (symbol, "("),
+            (patternDelimiter, "#"),
+            (patternDelimiter, "/"),
+            (literal, "\nπ\n"),
+            (patternDelimiter, "/"),
+            (patternDelimiter, "#"),
+            (symbol, ")"),
+            (stringLayout, "\n"),
+            (stringDelimiter, "\"\"\""),
+        ],
+    );
+    reject("\"\\(#/a/)\"", 3, "Unterminated regex literal");
+    for gap in ["\r", "\n", "\r\n"] {
+        reject(
+            &format!("\"\\(#/{gap}a{gap}/#)\""),
+            5,
+            "Line break in interpolation",
+        );
+        reject(
+            &format!("\"\\(#/ \t{gap}a{gap}/#)\""),
+            7,
+            "Line break in interpolation",
+        );
+        reject(
+            &format!("π \"\\(##/  \t {gap}a{gap}/##)\""),
+            13,
+            "Line break in interpolation",
+        );
+    }
+}
+
+#[test]
+fn aLineBreakEndsAnEscapeBeforeTheNextPatternDelimiter() {
+    for ending in ["\n", "\r", "\r\n"] {
+        for width in [1, 2, 3, 4, 7, 32, 63] {
+            let slashes = "\\".repeat(width);
+            for marks in ["#", "##", "####"] {
+                let body = format!("{ending}x{slashes}{ending}");
+                let pattern = format!("{marks}/{body}/{marks}");
+                expect(
+                    &format!("{pattern} x {pattern}"),
+                    &[
+                        (patternDelimiter, marks),
+                        (patternDelimiter, "/"),
+                        (literal, &body),
+                        (patternDelimiter, "/"),
+                        (patternDelimiter, marks),
+                        (whitespace, " "),
+                        (word, "x"),
+                        (whitespace, " "),
+                        (patternDelimiter, marks),
+                        (patternDelimiter, "/"),
+                        (literal, &body),
+                        (patternDelimiter, "/"),
+                        (patternDelimiter, marks),
+                    ],
+                );
+                reject(
+                    &format!("{marks}/{body}\\/{marks}"),
+                    0,
+                    "Unterminated regex literal",
+                );
+            }
+        }
+    }
 }

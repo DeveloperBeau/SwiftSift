@@ -37,7 +37,7 @@ The library keeps the value and records a single ending.
 The scan must pass Token.validate. A second leading byte order mark, null, vertical tab or form feed fails the check.
 The leading rule also rejects an unexpected whitespace scalar or a byte order mark after leading spaces.
 The selected family rejects comments containing its `swiftlint:` or `swiftformat:` marker until directive semantics are available.
-The guard accepts an unambiguous marker in a string segment or a backtick name.
+The guard accepts a marker in a string segment, a backtick name or a hash-delimited pattern.
 A comment in a string interpolation receives the same check as any other comment.
 A slash in an operator before the last marker can open a bare regex.
 If the byte after that slash is not plain whitespace, the analysis rejects the ambiguous source.
@@ -63,6 +63,7 @@ Each finding spans the original keyword and excludes the exclamation mark.
 The analysis returns the findings in order. It never proposes an edit.
 It ignores comments, quoted identifiers, literal text and member names.
 A real expression inside a string interpolation is code.
+A hash-delimited pattern supplies an operand even when the pattern is empty.
 A gap or comment before an exclamation mark prevents a match.
 
 The scanner tracks local expression context and up to 1024 nested scopes.
