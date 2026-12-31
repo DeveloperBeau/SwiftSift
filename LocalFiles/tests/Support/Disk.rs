@@ -10,6 +10,7 @@ pub struct Disk {
     pub mode: u32,
     pub links: u64,
     pub isRegular: bool,
+    pub protected: Option<(u64, u64)>,
     pub fault: Fault,
     pub collisions: usize,
     pub attempts: Cell<usize>,
@@ -30,6 +31,7 @@ impl Disk {
             mode: 0o750,
             links: 1,
             isRegular: true,
+            protected: None,
             fault: Fault::none,
             collisions: 0,
             attempts: Cell::new(0),
@@ -140,6 +142,30 @@ impl FileAccessing for Disk {
     type Handle = Handle;
 
     fn entry(&self, path: &Path) -> Result<FileMetadata, String> {
+        if path == Path::new("profile") {
+            self.record("profile entry");
+            if let Some((device, number)) = self.protected {
+                let mut entry = self.details(false);
+                // An alias still refers to this source after an unrelated metadata change.
+                entry.modified = (456, 0);
+                entry.isRegular = true;
+                let isLate = self.reads.get() != 0;
+                if self.fault == Fault::missingProfile || isLate && self.fault == Fault::lostProfile
+                {
+                    return Err("Missing profile".into());
+                }
+                if !(isLate && self.fault == Fault::profileAlias) {
+                    entry.device = device;
+                    entry.number = number;
+                }
+                if self.fault == Fault::profileType
+                    || isLate && self.fault == Fault::changedProfileType
+                {
+                    entry.isRegular = false;
+                }
+                return Ok(entry);
+            }
+        }
         let isStaged = self.temporary.borrow().as_deref() == Some(path);
         self.record(if isStaged {
             "stage entry"

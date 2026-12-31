@@ -12,13 +12,22 @@ impl<'a, F: FileAccessing> FileReader<'a, F> {
     pub fn new(files: &'a F) -> Self {
         Self { files }
     }
+
+    fn readSource(&self, path: &str, protected: Option<&str>) -> Result<String, String> {
+        let path = Path::new(path);
+        let (mut file, metadata) = Contents::open(self.files, path, false, protected)?;
+        let bytes = Contents::read(self.files, path, &mut file, metadata)?;
+        Contents::requireDistinct(self.files, metadata, protected)?;
+        String::from_utf8(bytes).map_err(|_| "Source is not UTF-8".into())
+    }
 }
 
 impl<F: FileAccessing> SourceReading for FileReader<'_, F> {
     fn read(&self, path: &str) -> Result<String, String> {
-        let path = Path::new(path);
-        let (mut file, metadata) = Contents::open(self.files, path, false)?;
-        let bytes = Contents::read(self.files, path, &mut file, metadata)?;
-        String::from_utf8(bytes).map_err(|_| "Source is not UTF-8".into())
+        self.readSource(path, None)
+    }
+
+    fn readDistinct(&self, path: &str, protected: &str) -> Result<String, String> {
+        self.readSource(path, Some(protected))
     }
 }

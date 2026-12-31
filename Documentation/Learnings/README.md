@@ -1,13 +1,13 @@
 # Learnings
 
 - [Entities](Entities.md) records UTF-8 boundaries, error offsets, qualified names, rule identities and severity.
-- [Domain](Domain.md) records source and replacement invariants.
+- [Domain](Domain.md) covers source revisions, replacements and file separation.
 - [Lexer](Lexer.md) records interpolation, multiline layout, operator arguments, regex delimiters, names, numeric literals, Unicode and error offsets.
 - [Parser](Parser.md) covers assignment gaps, conditional order, open directives and complete source ranges.
 - [Preferences](Preferences.md) records inherited rules, explicit rules and severity settings.
 - [Rules](Rules.md) records assignment, import, keyword and line ending boundaries.
 - [EditSafety](EditSafety.md) records stale findings, token changes and unsafe edits.
-- [LocalFiles](LocalFiles.md) records stale sources and safe cleanup.
+- [LocalFiles](LocalFiles.md) records stale sources, protected paths and safe cleanup.
 - [Check](Check.md) records source and proposal separation.
 - [Fix](Fix.md) records failures during publication.
 - [CLI](CLI.md) covers Swift byte columns, UTF-16 positions, final newline reports, batch outcomes, source revisions and JSON output.

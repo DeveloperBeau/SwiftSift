@@ -5,11 +5,13 @@ pub(super) fn open<F: FileAccessing>(
     files: &F,
     path: &Path,
     willReplace: bool,
+    protected: Option<&str>,
 ) -> Result<(F::Handle, FileMetadata), String> {
     let metadata = files.entry(path)?;
     if !metadata.isRegular {
         return Err("Expected a regular source file".into());
     }
+    requireDistinct(files, metadata, protected)?;
     let file = files.open(path, willReplace)?;
     if willReplace {
         files.lock(&file)?;
@@ -39,4 +41,24 @@ pub(super) fn read<F: FileAccessing>(
         return Err("File changed while reading".into());
     }
     Ok(bytes)
+}
+
+/// Rejects an inaccessible, nonregular or aliased protected entry.
+pub(super) fn requireDistinct<F: FileAccessing>(
+    files: &F,
+    source: FileMetadata,
+    protected: Option<&str>,
+) -> Result<(), String> {
+    if let Some(path) = protected {
+        let other = files
+            .entry(Path::new(path))
+            .map_err(|reason| format!("Cannot inspect protected file: {reason}"))?;
+        if !other.isRegular {
+            return Err("Expected a regular protected file".into());
+        }
+        if source.identifies(other) {
+            return Err("The source and protected file are the same".into());
+        }
+    }
+    Ok(())
 }

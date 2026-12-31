@@ -20,3 +20,6 @@ pub use crate::Readers::SourceReading;
 pub use crate::RevisedSources::RevisedSource;
 pub use crate::Revisions::Revising;
 pub use crate::Writers::SourceWriting;
+
+// An adapter without an identity check must never retry the request without protection.
+const CannotVerifyIdentity: &str = "Cannot verify separate file identities";

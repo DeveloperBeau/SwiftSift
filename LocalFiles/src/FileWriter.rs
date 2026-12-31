@@ -48,21 +48,25 @@ impl<'a, F: FileAccessing> FileWriter<'a, F> {
         }
         Ok(())
     }
-}
 
-impl<F: FileAccessing> SourceWriting for FileWriter<'_, F> {
-    fn replace(&self, path: &str, original: &str, replacement: &str) -> Result<(), String> {
+    fn replaceSource(
+        &self,
+        path: &str,
+        original: &str,
+        replacement: &str,
+        protected: Option<&str>,
+    ) -> Result<(), String> {
         let target = Path::new(path);
         if target.file_name().is_none() {
             return Err("Expected a source file name".into());
         }
-        let (mut locked, metadata) = Contents::open(self.files, target, true)?;
+        let (mut locked, metadata) = Contents::open(self.files, target, true, protected)?;
         if metadata.links != 1 || metadata.mode & 0o7000 != 0 || metadata.mode & 0o222 == 0 {
             return Err("Expected a writable file with one link and no special mode bits".into());
         }
         self.verify(target, &mut locked, metadata, original)?;
         if original == replacement {
-            return Ok(());
+            return Contents::requireDistinct(self.files, metadata, protected);
         }
         let (path, mut staged) = self.temporary(target)?;
         let result = (|| {
@@ -92,6 +96,7 @@ impl<F: FileAccessing> SourceWriting for FileWriter<'_, F> {
             if self.files.entry(&path)? != prepared {
                 return Err("Temporary file changed".into());
             }
+            Contents::requireDistinct(self.files, metadata, protected)?;
             if self.files.entry(target)? != metadata {
                 return Err("Source changed before replacement".into());
             }
@@ -104,5 +109,21 @@ impl<F: FileAccessing> SourceWriting for FileWriter<'_, F> {
             return Err(failure);
         }
         Ok(())
+    }
+}
+
+impl<F: FileAccessing> SourceWriting for FileWriter<'_, F> {
+    fn replace(&self, path: &str, original: &str, replacement: &str) -> Result<(), String> {
+        self.replaceSource(path, original, replacement, None)
+    }
+
+    fn replaceDistinct(
+        &self,
+        path: &str,
+        original: &str,
+        replacement: &str,
+        protected: &str,
+    ) -> Result<(), String> {
+        self.replaceSource(path, original, replacement, Some(protected))
     }
 }

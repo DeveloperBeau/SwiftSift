@@ -17,3 +17,9 @@
 - Trap. An original range can fit the new file but split a different scalar.
 - Evidence. An offset inside a two-byte letter in the output is a valid boundary in the original ASCII text.
 - Rule. Check each report against the revision the caller will display. Validate it before allowing a write.
+
+## Optional file protection
+
+- Trap. An adapter can support reading a path without knowing whether it names another file.
+- Evidence. In the domain test a plain reader knows only the supplied name. It has no way to identify another spelling of that name.
+- Rule. A request for file separation must fail until that adapter can establish both identities.
