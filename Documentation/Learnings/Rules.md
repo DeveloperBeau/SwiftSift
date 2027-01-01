@@ -71,3 +71,9 @@
 - Trap. A word that introduces an expression can also stand alone.
 - Evidence. The compiler accepted `await` with its operand on the next line. It treated `unsafe` in that position as a name and parsed the next `actor` as a declaration.
 - Rule. Check the line break and the prefix before carrying an expression into a possible declaration.
+
+## Empty regex literals
+
+- Trap. An empty regex has no pattern token.
+- Evidence. SwiftLint reported a cast following an empty hash-delimited regex at the keyword after its closing hashes.
+- Rule. Treat the closing delimiter as the end of an operand. Keep the contents out of keyword checks.

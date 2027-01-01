@@ -52,8 +52,14 @@ impl<'a> Scanner<'a> {
             let start = self.offset;
             let text = &self.source[start..];
             let hashes = text.bytes().take_while(|byte| *byte == b'#').count();
-            if text[hashes..].starts_with('"') {
-                self.quoted(hashes, depth)?;
+            let opening = &text[hashes..];
+            let startsPattern = self.forRules && hashes > 0 && opening.starts_with('/');
+            if startsPattern || opening.starts_with('"') {
+                if startsPattern {
+                    self.extendedPattern(hashes, singleLine)?;
+                } else {
+                    self.quoted(hashes, depth)?;
+                }
                 numbers = numbers.after(&self.source[start..self.offset]);
                 isAttached = true;
                 context = PatternContext::operand;

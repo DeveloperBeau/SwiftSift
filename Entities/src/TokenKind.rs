@@ -9,6 +9,8 @@ pub enum TokenKind {
     comment,
     /// A literal value.
     literal,
+    /// One slash or hash run delimiting a hash-delimited regex literal.
+    patternDelimiter,
     /// A quote, raw delimiter or the opening escape of a string interpolation.
     stringDelimiter,
     /// Text and ordinary escape sequences within one string.

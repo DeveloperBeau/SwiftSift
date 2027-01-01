@@ -85,8 +85,11 @@ The fix is quiet on success. It leaves unrelated spacing and imports unchanged.
 
 These rules require a complete lexical scan. They can check declarations outside the default parser's subset.
 Selected checks recognize backtick names, string interpolation, multiline continuations and simple bare regex literals separated from the previous token.
-The scan does not validate the entire Swift grammar. A regex next to a keyword can look like code.
-Extended regex delimiters, scanner errors and ambiguous directives stop processing that file.
+Selected checks also accept hash-delimited patterns such as `#/a/b/#` and `##/a/#b/##`.
+Apparent keywords and directive markers inside the pattern are data.
+A multiline pattern needs a closing delimiter on its own line.
+The scan does not validate the entire Swift or regex grammar. A bare regex next to a keyword can look like code.
+Scanner errors and ambiguous directives stop processing that file.
 A comment containing the selected family's directive marker returns an error, even inside an interpolation.
 The same marker in ordinary string text is data.
 An interpolation can nest up to 32 levels. Each expression can contain up to 1024 nested delimiters.

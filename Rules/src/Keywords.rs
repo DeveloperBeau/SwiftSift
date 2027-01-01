@@ -373,7 +373,7 @@ impl<'a> Context<'a> {
                             | "as"
                     )
             }
-            TokenKind::literal | TokenKind::stringDelimiter => true,
+            TokenKind::literal | TokenKind::patternDelimiter | TokenKind::stringDelimiter => true,
             TokenKind::symbol => closesPostfix || matches!(spelling, ")" | "]" | "}") || isPostfix,
             _ => false,
         };

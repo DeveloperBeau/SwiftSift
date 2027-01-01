@@ -53,3 +53,9 @@
 - Trap. A read-only rule can report an error or a warning.
 - Evidence. The forced cast and forced try examples both report Error. The fallthrough example reports Warning.
 - Rule. Keep the default severity with the rule identity. Decide whether to change the file separately.
+
+## Regex delimiter roles
+
+- Trap. The same slash can be an operator or part of an unambiguous delimiter.
+- Evidence. A slash after an opening hash would make a marker inside a pattern look like a possible directive.
+- Rule. Keep the four delimiter ranges distinct from symbol tokens. Check operator slashes separately.
