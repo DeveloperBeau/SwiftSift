@@ -149,3 +149,28 @@ fn aLongerRevisionCanReturnNewCoordinatesOnlyAfterPublication() {
         );
     }
 }
+
+#[test]
+fn unsupportedFileSeparationNeverFallsBackToAnOrdinaryReadOrWrite() {
+    let file = File {
+        events: RefCell::new(Vec::new()),
+        failure: None,
+    };
+    let reader: &dyn SourceReading = &file;
+    let writer: &dyn SourceWriting = &file;
+    for other in ["A", "./A", "a", "B", "δ/../A"] {
+        assert_eq!(
+            reader.readDistinct("A", other),
+            Err("Cannot verify separate file identities".into())
+        );
+        assert_eq!(
+            writer.replaceDistinct("A", "old", "new", other),
+            Err("Cannot verify separate file identities".into())
+        );
+        assert!(file.events.borrow().is_empty());
+        assert_eq!(reader.read("B"), Ok("\u{feff}let café=1\r\n".into()));
+        assert_eq!(writer.replace("B", "old", "new"), Ok(()));
+        assert_eq!(*file.events.borrow(), ["read B", "replace B old -> new"]);
+        file.events.borrow_mut().clear();
+    }
+}

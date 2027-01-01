@@ -15,6 +15,17 @@ LocalFiles implements SourceReading and SourceWriting from [Domain](Domain.md). 
 3. Write the replacement, restore Unix access bits and synchronize the new file. Check ownership, mode, link count, identity and bytes. Recheck the locked original and both directory entries.
 4. Publish with one rename. On error, remove only a temporary entry whose identity still matches the handle. Report cleanup failures as well as the first error. Dropping the handles releases locks.
 
+## A protected path
+
+A caller can require the source and one protected path to refer to distinct regular files.
+
+1. Compare the device and file number of both entries before opening the source. An inaccessible or nonregular protected path fails the request.
+2. For a read, repeat the comparison before returning the bytes. For an unchanged write, repeat it after checking the original contents.
+3. For a replacement, repeat the comparison after staging and before the last source check. An error discards only the verified temporary file.
+
+This protects the file at the supplied path during each check. It does not pin the original protected file across calls.
+Tests vary both identity fields. They simulate a missing path, a type change and a late alias. They count live handles, published replacements and removals.
+
 ## Limits
 
 Use local files in a trusted directory. The open flags cover macOS and Linux on x86-64 and ARM64. Other Unix targets return an open error. An intermediate directory may be a symbolic link. This is a whole-file operation. Memory scales with the file size.

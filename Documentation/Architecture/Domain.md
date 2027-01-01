@@ -14,3 +14,10 @@ Domain/tests/Behavior.rs checks read errors, incomplete checks, invalid ranges a
 RevisedSource reads one path and sends the original text to Revising. The reviser owns edit safety and stability. RevisedSource validates every remaining finding against the returned text. Its write consumes the captured original and returns the verified revision only if publication succeeds or the bytes are unchanged.
 
 CheckedSource and RevisedSource share CapturedSource for the path, original bytes and single write decision. Both check the same UTF-8 range invariant in their respective coordinate systems. The tests cover a later diagnostic after a length change, a split Unicode scalar and failure before and after verification.
+
+## Separate files
+
+SourceReading and SourceWriting each offer an operation that excludes one protected path.
+An adapter must verify separate files or return an error. The default methods fail without calling the ordinary methods.
+The original read and replace operations remain independent.
+Flow tests alternate protected requests and plain reads and writes through both interfaces.

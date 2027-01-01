@@ -43,4 +43,9 @@ pub enum Fault {
     stagedHardLink,
     stagedDevice,
     lostStage,
+    missingProfile,
+    profileType,
+    profileAlias,
+    lostProfile,
+    changedProfileType,
 }
