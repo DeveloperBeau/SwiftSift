@@ -3,3 +3,9 @@
 **/target/
 /Examples/RuleLab/.build/
 /Examples/RuleLab/.swiftpm/
+/Examples/Airbnb/.build/
+/Examples/Airbnb/.swiftpm/
+/Examples/Infinum/.build/
+/Examples/Infinum/.swiftpm/
+/Examples/Kodeco/.build/
+/Examples/Kodeco/.swiftpm/
