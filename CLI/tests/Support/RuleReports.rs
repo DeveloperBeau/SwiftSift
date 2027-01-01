@@ -663,3 +663,1055 @@ fn declarationChecksStillRejectUnsupportedQuotedSourceWithoutChangingEarlierLine
         }
     }
 }
+
+#[test]
+fn nativeKeywordReportsMatchTheTriggerControlAndReadOnlyFix() {
+    for (rule, source, control, status, line, row) in [
+        (
+            "lint/forceCast",
+            "NSNumber() as! Int\n",
+            "NSNumber() as? Int\n",
+            2,
+            "A:1:12: error: Force Cast Violation: Force casts should be avoided (force_cast)\n",
+            r#"{"file":"A","line":1,"reason":"Force casts should be avoided","rule_id":"force_cast","character":12,"severity":"Error","type":"Force Cast"}"#,
+        ),
+        (
+            "lint/forceTry",
+            "func a() throws {}\ntry! a()\n",
+            "func a() throws {}\ndo {\n  try a()\n} catch {}\n",
+            2,
+            "A:2:1: error: Force Try Violation: Force tries should be avoided (force_try)\n",
+            r#"{"file":"A","line":2,"reason":"Force tries should be avoided","rule_id":"force_try","character":1,"severity":"Error","type":"Force Try"}"#,
+        ),
+        (
+            "lint/fallthrough",
+            "switch foo {\ncase .bar:\n  fallthrough\ncase .bar2:\n  something()\n}\n",
+            "switch foo {\ncase .bar, .bar2, .bar3:\n  something()\n}\n",
+            0,
+            "A:3:3: warning: Fallthrough Violation: Fallthrough should be avoided (fallthrough)\n",
+            r#"{"file":"A","line":3,"reason":"Fallthrough should be avoided","rule_id":"fallthrough","character":3,"severity":"Warning","type":"Fallthrough"}"#,
+        ),
+    ] {
+        for (input, code, text, json) in [
+            (source, status, line, row),
+            (control, 0, "", ""),
+            (source, status, line, row),
+        ] {
+            let files = Files::new(&[("A", input)], Some("A"));
+            assert_eq!(
+                selected(&files, &["check", "--rule", rule, "A"]),
+                (code, text.into(), String::new())
+            );
+            assert_eq!(
+                selected(
+                    &files,
+                    &["check", "--reporter", "json", "--rule", rule, "--", "A"]
+                ),
+                (code, format!("[{json}]\n"), String::new())
+            );
+            for _ in 0..2 {
+                assert_eq!(
+                    selected(&files, &["fix", "--rule", rule, "--", "A", "A"]),
+                    (0, String::new(), String::new())
+                );
+                assert_eq!(files.contents("A"), input);
+            }
+            assert_eq!(files.calls(), ["read A"; 4]);
+        }
+    }
+}
+
+#[test]
+fn xcodeUsesPhysicalBytePositionsAndLintJSONUsesUTF16Units() {
+    let source = "\u{feff}π💡; try! a()\r\n\ttry! b(); try! c()\n";
+    let files = Files::new(&[("A", source), ("B", "try! d()"), ("C", "try? e()")], None);
+    let xcode = concat!(
+        "A:1:12: error: Force Try Violation: Force tries should be avoided (force_try)\n",
+        "A:2:2: error: Force Try Violation: Force tries should be avoided (force_try)\n",
+        "A:2:12: error: Force Try Violation: Force tries should be avoided (force_try)\n",
+        "B:1:1: error: Force Try Violation: Force tries should be avoided (force_try)\n"
+    );
+    let json = concat!(
+        r#"[{"file":"A","line":1,"reason":"Force tries should be avoided","rule_id":"force_try","character":6,"severity":"Error","type":"Force Try"},"#,
+        r#"{"file":"A","line":3,"reason":"Force tries should be avoided","rule_id":"force_try","character":2,"severity":"Error","type":"Force Try"},"#,
+        r#"{"file":"A","line":3,"reason":"Force tries should be avoided","rule_id":"force_try","character":12,"severity":"Error","type":"Force Try"},"#,
+        r#"{"file":"B","line":1,"reason":"Force tries should be avoided","rule_id":"force_try","character":1,"severity":"Error","type":"Force Try"}]"#,
+        "\n"
+    );
+    for (reporter, expected) in [("xcode", xcode), ("json", json), ("xcode", xcode)] {
+        let flags = [
+            "check",
+            "--rule",
+            "lint/forceTry",
+            "--reporter",
+            reporter,
+            "A",
+            "B",
+            "C",
+        ];
+        assert_eq!(
+            selected(&files, &flags),
+            (2, expected.into(), String::new())
+        );
+        assert_eq!(files.calls(), ["read A", "read B", "read C"]);
+        assert_eq!(files.contents("A"), source);
+    }
+}
+
+#[test]
+fn declarationsLabelsAndQuotedKeywordsCannotProduceFalseReports() {
+    let inert = [
+        "// try! foo() as! T fallthrough\n",
+        "/* try! /* fallthrough */ a as! Int */",
+        "let text = \"try! f() as! T fallthrough\"",
+        "let text = #\"\\(try! f() as! T) fallthrough\"#",
+        "let r = /try! foo as! T fallthrough/",
+        "let x = a.try!; let y = a.as!; a.fallthrough()",
+        "let x = a. /* */ try!; a?.fallthrough; a. /* */ as! T",
+        "let x = \u{60}try\u{60}!; let y = \u{60}as\u{60}!; \u{60}fallthrough\u{60}",
+        "struct S { func f(fallthrough: Int) {} }",
+        "enum E { case fallthrough, value, fallthrough }",
+        "func f(_ fallthrough: Int) {}",
+        "func f<T>(fallthrough value: T) {}",
+        "func f<T: Collection>(a: T, fallthrough value: T) {}",
+        "struct S { init?<T>(fallthrough value: T) {} }",
+        "struct S { init!(fallthrough value: Int) {} }",
+        "struct S { subscript<T>(fallthrough value: T) -> Int { 0 } }",
+        "func call(_ a: () -> Void, fallthrough body: () -> Void) {}",
+        "func f() { call {} fallthrough: {} }",
+        "typealias Pair = (fallthrough: Int, other: Int)",
+        "enum S { case a(fallthrough: Int) }",
+        "f(a: 0, fallthrough /* note */: 1)",
+        "x[fallthrough: 1]",
+        "let pair = (fallthrough: 1, value: 2)",
+        "let label = #selector(A.f(fallthrough:))",
+        "let fallthrough = 0; var x = 1, fallthrough = 0",
+        "let x = try? f() as? Int",
+        "try !a(); try/* name */!f(); x as ! T; x as\n! T",
+    ];
+    for name in ["lint/forceTry", "lint/forceCast", "lint/fallthrough"] {
+        for source in inert {
+            let files = Files::new(&[("A", source)], None);
+            assert_eq!(
+                selected(
+                    &files,
+                    &["check", "--rule", name, "--reporter", "json", "A"]
+                ),
+                (0, "[]\n".into(), String::new()),
+                "{name} {source}"
+            );
+            assert_eq!(files.calls(), ["read A"]);
+        }
+    }
+}
+
+#[test]
+fn realExpressionsInsideStringInterpolationClosuresAndCallsStayVisible() {
+    for (rule, source, expected) in [
+        (
+            "lint/forceTry",
+            "let s = \"\\(try! f())\"",
+            "A:1:12: error: Force Try Violation: Force tries should be avoided (force_try)\n",
+        ),
+        (
+            "lint/forceCast",
+            "let s = #\"\\#(π as! T)\"#",
+            "A:1:17: error: Force Cast Violation: Force casts should be avoided (force_cast)\n",
+        ),
+        (
+            "lint/forceTry",
+            "func f(x: Int = try! read()) {}",
+            "A:1:17: error: Force Try Violation: Force tries should be avoided (force_try)\n",
+        ),
+        (
+            "lint/forceCast",
+            "let t = x.map { $0 as! T }",
+            "A:1:20: error: Force Cast Violation: Force casts should be avoided (force_cast)\n",
+        ),
+        (
+            "lint/forceTry",
+            "f(value: try! await read())",
+            "A:1:10: error: Force Try Violation: Force tries should be avoided (force_try)\n",
+        ),
+        (
+            "lint/fallthrough",
+            "enum E { case a\nfunc f(){ switch self { case .a: fallthrough\ndefault: break } } }",
+            "A:2:34: warning: Fallthrough Violation: Fallthrough should be avoided (fallthrough)\n",
+        ),
+    ] {
+        let files = Files::new(&[("A", source)], None);
+        let status = if rule == "lint/fallthrough" { 0 } else { 2 };
+        assert_eq!(
+            selected(&files, &["check", "--rule", rule, "A"]),
+            (status, expected.into(), String::new()),
+            "{source}"
+        );
+    }
+}
+
+#[test]
+fn aFailedReadOnlyFixStillChecksTheNextPathAndNeverRequestsAWrite() {
+    for name in ["lint/forceCast", "lint/forceTry", "lint/fallthrough"] {
+        let original = "try! f() as! T\nfallthrough";
+        let files = Files::new(
+            &[
+                ("A", original),
+                ("B", "/*"),
+                ("C", "// swiftlint:disable all"),
+            ],
+            Some("A"),
+        );
+        let expected = concat!(
+            "B:1:1: error: Unterminated block comment at byte 0\n",
+            "C: error: Unsupported rule directive in a comment\n"
+        );
+        assert_eq!(
+            selected(&files, &["fix", "--rule", name, "B", "A", "C", "A"]),
+            (2, String::new(), expected.into())
+        );
+        assert_eq!(files.calls(), ["read B", "read A", "read C"]);
+        assert_eq!(files.contents("A"), original);
+        assert_eq!(files.contents("B"), "/*");
+    }
+}
+
+#[test]
+fn generatedCommentAndQuoteBoundariesEmitEachRealKeywordExactlyOnce() {
+    for index in 0..512 {
+        let padding = " ".repeat(index % 41);
+        let head = [
+            "// try! a() as! T fallthrough\n",
+            "/* try! b() as! U fallthrough */\n",
+            "let v = \"try! f() as! T fallthrough\"\n",
+            "let v = /try! x as! T fallthrough/\n",
+        ][index % 4];
+        for (name, hit, clean, offset, label, status) in [
+            (
+                "lint/forceTry",
+                "try! f()",
+                "try? f()",
+                1,
+                "error: Force Try Violation: Force tries should be avoided (force_try)",
+                2,
+            ),
+            (
+                "lint/forceCast",
+                "x as! T",
+                "x as? T",
+                3,
+                "error: Force Cast Violation: Force casts should be avoided (force_cast)",
+                2,
+            ),
+            (
+                "lint/fallthrough",
+                "fallthrough",
+                "x.fallthrough",
+                1,
+                "warning: Fallthrough Violation: Fallthrough should be avoided (fallthrough)",
+                0,
+            ),
+        ] {
+            let trigger = format!("{head}{padding}{hit}\n");
+            let control = format!("{head}{padding}{clean}\n");
+            let files = Files::new(&[("A", &trigger), ("B", &control), ("C", &trigger)], None);
+            let column = offset + index % 41;
+            let expected = format!("A:2:{column}: {label}\nC:2:{column}: {label}\n");
+            assert_eq!(
+                selected(&files, &["check", "--rule", name, "A", "B", "C"]),
+                (status, expected, String::new())
+            );
+            assert_eq!(files.calls(), ["read A", "read B", "read C"]);
+            assert_eq!(files.contents("B"), control);
+        }
+    }
+}
+
+#[test]
+fn laterConditionsAndExplicitInitializersKeepTheirOwnForcedAttempts() {
+    for (source, first, second) in [
+        ("if try! f(), try! g() {}", 4, 14),
+        ("guard try! f(), try! g() else { return }", 7, 17),
+        ("while try! f(), try! g() { break }", 7, 17),
+        ("let x = [try! f(), try! g()]", 10, 20),
+        ("T.init(try! f(), try! g())", 8, 18),
+        ("let pair = (try! f(), try! g())", 13, 23),
+        ("let x = try! f() ? try! g() : nil", 9, 20),
+    ] {
+        let files = Files::new(&[("A", source)], None);
+        let details = "error: Force Try Violation: Force tries should be avoided (force_try)";
+        let expected = format!("A:1:{first}: {details}\nA:1:{second}: {details}\n");
+        assert_eq!(
+            selected(&files, &["check", "--rule", "lint/forceTry", "A"]),
+            (2, expected, String::new()),
+            "{source}"
+        );
+    }
+}
+
+#[test]
+fn postfixValuesAndClosedMembersRetainTheCastThatFollowsThem() {
+    for (source, column) in [
+        ("2~~~ as! Int", 6),
+        ("(2)+++ as! Int", 8),
+        ("1... as! Any", 6),
+        ("T().as as! Any", 8),
+        ("T().try as! Any", 9),
+        ("\u{60}as\u{60} as! Any", 6),
+        ("[1][0] as! Int", 8),
+        ("f() as! T", 5),
+        ("/try! x/ as! Any", 10),
+        ("a/* gap */as! Int", 11),
+    ] {
+        let files = Files::new(&[("A", source)], None);
+        let expected = format!(
+            "A:1:{column}: error: Force Cast Violation: Force casts should be avoided (force_cast)\n"
+        );
+        assert_eq!(
+            selected(&files, &["check", "--rule", "lint/forceCast", "A"]),
+            (2, expected, String::new()),
+            "{source}"
+        );
+        assert_eq!(files.calls(), ["read A"]);
+    }
+}
+
+#[test]
+fn aFailedKeywordStreamDoesNotReadTheFollowingSource() {
+    for (rule, trigger) in [
+        ("lint/forceTry", "try! f()"),
+        ("lint/forceCast", "x as! Int"),
+        ("lint/fallthrough", "fallthrough"),
+    ] {
+        for reporter in ["xcode", "json"] {
+            for mut blocked in [Closed::duringWrite, Closed::duringFlush] {
+                let files = Files::new(&[("A", trigger), ("B", trigger)], None);
+                let args =
+                    ["check", "--rule", rule, "--reporter", reporter, "A", "B"].map(OsString::from);
+                let mut errors = Vec::new();
+                assert_eq!(CLI::run(args, &files, &files, &mut blocked, &mut errors), 2);
+                assert!(errors.is_empty());
+                assert_eq!(files.calls(), ["read A"]);
+                assert_eq!(files.contents("A"), trigger);
+            }
+        }
+    }
+}
+
+fn expectKeyword(source: &str, name: &str, expected: Option<(usize, usize)>) {
+    let (status, detail) = match name {
+        "forceTry" => (
+            2,
+            "error: Force Try Violation: Force tries should be avoided (force_try)",
+        ),
+        "forceCast" => (
+            2,
+            "error: Force Cast Violation: Force casts should be avoided (force_cast)",
+        ),
+        "fallthrough" => (
+            0,
+            "warning: Fallthrough Violation: Fallthrough should be avoided (fallthrough)",
+        ),
+        _ => unreachable!(),
+    };
+    let files = Files::new(&[("A", source)], None);
+    let (status, text) = if let Some((line, column)) = expected {
+        (status, format!("A:{line}:{column}: {detail}\n"))
+    } else {
+        (0, String::new())
+    };
+    let rule = format!("lint/{name}");
+    assert_eq!(
+        selected(&files, &["check", "--rule", &rule, "A"]),
+        (status, text, String::new()),
+        "{name} {source:?}"
+    );
+    assert_eq!(files.calls(), ["read A"]);
+    assert_eq!(files.contents("A"), source);
+}
+
+#[test]
+fn typeNamesLabelsAndConditionalBindingsKeepExecutableBodiesVisible() {
+    for name in [
+        "class",
+        "protocol",
+        "enum",
+        "actor",
+        "extension",
+        "struct",
+        "init",
+        "subscript",
+        "func",
+        "for",
+        "case",
+        "var",
+        "let",
+        "as",
+        "try",
+        "fallthrough",
+    ] {
+        let typed = format!("func f({name} value: Any) -> Int {{ value as! Int }}");
+        let closure = format!("f({name}: 1) {{ try! g() }}");
+        let body = format!("func f({name} value: Int) -> Int {{ try! g() }}");
+        expectKeyword(&typed, "forceCast", Some((1, 36 + name.len())));
+        expectKeyword(&closure, "forceTry", Some((1, 10 + name.len())));
+        expectKeyword(&body, "forceTry", Some((1, 30 + name.len())));
+    }
+    for (source, rule, column) in [
+        (
+            "func f(_ actor: Any) { if actor is String { try! g() } }",
+            "forceTry",
+            45,
+        ),
+        (
+            "func f(_ actor: Any, x: Int) { switch x { case 0: if actor is Int { fallthrough }; default: break } }",
+            "fallthrough",
+            69,
+        ),
+        ("actor A { let value = try! read() }", "forceTry", 23),
+        ("struct S { let value = x as! T }", "forceCast", 26),
+        (
+            "class T { class func f() -> Int { try! g() } }",
+            "forceTry",
+            35,
+        ),
+        (
+            "enum E { case x; func f() -> Int { try! g() } }",
+            "forceTry",
+            36,
+        ),
+        (
+            "enum Generic<T> { case a(T); func f() { switch self { case .a: fallthrough; default: break } } }",
+            "fallthrough",
+            64,
+        ),
+        ("let a = [1].map { value in try! g() }", "forceTry", 28),
+        ("for x in try! values() {}", "forceTry", 10),
+        ("let y = [0: try! g()]", "forceTry", 13),
+        (
+            "struct S {} ; switch n { case 0: fallthrough; default: break }",
+            "fallthrough",
+            34,
+        ),
+        ("let r = value.let as! T", "forceCast", 19),
+        ("S().as as! Int", "forceCast", 8),
+        ("A().subscript(try! g())", "forceTry", 15),
+        ("if let try! f()", "forceTry", 8),
+        ("guard var try! f()", "forceTry", 11),
+        ("while let try! f()", "forceTry", 11),
+        ("case var try! f()", "forceTry", 10),
+        ("if let fallthrough", "fallthrough", 8),
+        ("case let fallthrough", "fallthrough", 10),
+    ] {
+        expectKeyword(source, rule, Some((1, column)));
+    }
+}
+
+#[test]
+fn aMemberListIsNotAStatementListAndADotStopsAtTheNextLine() {
+    for header in [
+        "class T",
+        "actor A",
+        "actor A: P",
+        "actor A<T>",
+        "extension A",
+        "enum E",
+        "protocol P",
+        "struct S",
+    ] {
+        for (name, code) in [
+            ("forceTry", "try! g()"),
+            ("forceCast", "value as! T"),
+            ("fallthrough", "fallthrough"),
+        ] {
+            expectKeyword(&format!("{header} {{ {code}"), name, None);
+        }
+    }
+    for (name, code) in [
+        ("forceTry", "try! g()"),
+        ("forceCast", "as! T"),
+        ("fallthrough", "fallthrough"),
+    ] {
+        for gap in ["\n", "\r", "\r\n"] {
+            expectKeyword(&format!("object. /*word*/ {code}"), name, None);
+            expectKeyword(&format!("object.{gap}{code}"), name, Some((2, 1)));
+            expectKeyword(&format!("object. /*{gap}*/ {code}"), name, Some((2, 4)));
+            expectKeyword(&format!("object{gap}.{code}"), name, None);
+        }
+    }
+    for source in [
+        "enum E { case try! f()",
+        "enum E { case a, try! f()",
+        "func foo(try! f()",
+        "init(try! f()",
+        "subscript(try! f()",
+        "func f() -> try! f()",
+        "as try! f()",
+        "subscript try! f()",
+    ] {
+        expectKeyword(source, "forceTry", None);
+    }
+    for source in [
+        "x...as! T",
+        "a/as! T",
+        "as! T",
+        "return as! T",
+        "subscript as! T",
+        "try as! T",
+    ] {
+        expectKeyword(source, "forceCast", None);
+    }
+}
+
+#[test]
+fn compilationConditionsCannotLeakAcrossTheBranchBoundary() {
+    for first in ["#if", "#elseif"] {
+        for gap in ["\r", "\n", "\r\n"] {
+            let body = format!("{first} flag && fallthrough{gap}fallthrough{gap}#endif");
+            expectKeyword(&body, "fallthrough", Some((2, 1)));
+            let later = format!("{first} flag{gap}as! Int{gap}#endif");
+            expectKeyword(&later, "forceCast", None);
+            let earlier = format!("{first} flag{gap}v as! Int{gap}#endif");
+            expectKeyword(&earlier, "forceCast", Some((2, 3)));
+        }
+    }
+}
+
+#[test]
+fn errorLevelFindingsAndReadFailuresCoexistInOneCompleteReport() {
+    let files = Files::new(
+        &[
+            ("a", "try! f()\n"),
+            ("b", "/*"),
+            ("c", "try? x()"),
+            ("d", "  try! y()"),
+        ],
+        None,
+    );
+    let report = concat!(
+        r#"[{"file":"a","line":1,"reason":"Force tries should be avoided","rule_id":"force_try","character":1,"severity":"Error","type":"Force Try"},"#,
+        r#"{"file":"d","line":1,"reason":"Force tries should be avoided","rule_id":"force_try","character":3,"severity":"Error","type":"Force Try"}]"#,
+        "\n"
+    );
+    let errors = "b:1:1: error: Unterminated block comment at byte 0\nmissing: error: Missing\n";
+    let args = [
+        "check",
+        "--rule",
+        "lint/forceTry",
+        "--reporter",
+        "json",
+        "a",
+        "b",
+        "a",
+        "c",
+        "missing",
+        "d",
+    ];
+    assert_eq!(selected(&files, &args), (2, report.into(), errors.into()));
+    assert_eq!(
+        files.calls(),
+        ["read a", "read b", "read c", "read missing", "read d"]
+    );
+}
+
+#[test]
+fn recordsUseBoundedChunksAndStopAtAnInterruptedChunk() {
+    use std::io::{self, Write};
+
+    #[derive(Default)]
+    struct Capture {
+        parts: Vec<Vec<u8>>,
+        attempts: usize,
+        failAt: usize,
+        flushes: usize,
+    }
+
+    impl Write for Capture {
+        fn write(&mut self, bytes: &[u8]) -> io::Result<usize> {
+            self.attempts += 1;
+            if self.failAt == self.attempts {
+                return Err(io::ErrorKind::BrokenPipe.into());
+            }
+            self.parts.push(bytes.to_vec());
+            Ok(bytes.len())
+        }
+
+        fn flush(&mut self) -> io::Result<()> {
+            self.flushes += 1;
+            Ok(())
+        }
+    }
+
+    let first = ":1:1: error: Force Try Violation: Force tries should be avoided (force_try)\n";
+    let second = ":2:1: error: Force Try Violation: Force tries should be avoided (force_try)\n";
+    for width in [16_383, 16_384, 16_385, 16_384, 8191] {
+        let path = "a".repeat(width - first.len());
+        let files = Files::new(&[(&path, "try! a()\ntry! b()")], None);
+        let mut output = Capture::default();
+        let args = ["check", "--rule", "lint/forceTry", &path].map(OsString::from);
+        assert_eq!(CLI::run(args, &files, &files, &mut output, &mut vec![]), 2);
+        assert_eq!(output.parts.len(), if width < 16_384 { 1 } else { 2 });
+        assert_eq!(
+            output.parts.concat(),
+            format!("{path}{first}{path}{second}").as_bytes()
+        );
+        assert_eq!(output.flushes, 1);
+        assert_eq!(files.calls(), [format!("read {path}")]);
+    }
+
+    let source = "try! f()\n".repeat(504);
+    let expected: Vec<String> = (1..=504).map(|line|format!(
+        r#"{{"file":"a\"\\π","line":{line},"reason":"Force tries should be avoided","rule_id":"force_try","character":1,"severity":"Error","type":"Force Try"}}"#
+    )).collect();
+    let json = format!("[{}]\n", expected.join(","));
+    for failAt in [0, 1, 2, 3, 0] {
+        let files = Files::new(&[("a\"\\π", &source), ("B", "try? ok()")], None);
+        let mut output = Capture {
+            failAt,
+            ..Capture::default()
+        };
+        let args = [
+            "check",
+            "--rule",
+            "lint/forceTry",
+            "--reporter",
+            "json",
+            "a\"\\π",
+            "B",
+        ]
+        .map(OsString::from);
+        let mut errors = Vec::new();
+        assert_eq!(CLI::run(args, &files, &files, &mut output, &mut errors), 2);
+        assert!(errors.is_empty());
+        for part in &output.parts {
+            assert!(part.len() <= 16_384 + 160);
+        }
+        if failAt == 0 {
+            assert_eq!(output.parts.concat(), json.as_bytes());
+            assert_eq!(output.flushes, 2);
+            assert_eq!(files.calls(), ["read a\"\\π", "read B"]);
+        } else {
+            assert_eq!(output.attempts, failAt);
+            assert_eq!(output.parts.len(), failAt - 1);
+            assert!(json.as_bytes().starts_with(&output.parts.concat()));
+            assert_eq!(output.flushes, 0);
+            assert_eq!(files.calls(), ["read a\"\\π"]);
+        }
+        assert_eq!(files.contents("a\"\\π"), source);
+    }
+}
+
+#[test]
+fn anActorValueCannotTurnTheFollowingStatementIntoAMemberList() {
+    for (source, rule, line, column) in [
+        (
+            "func g() throws {}\nfunc f(_ actor: Int?) { guard let actor else { try! g(); return }; _ = actor }",
+            "forceTry",
+            2,
+            48,
+        ),
+        (
+            "func f(_ actor: Int) { actor\nif true { try! Task.checkCancellation() } }",
+            "forceTry",
+            2,
+            11,
+        ),
+        (
+            "func f(_ actor: Int) { actor\ndo { try! Task.checkCancellation() } }",
+            "forceTry",
+            2,
+            6,
+        ),
+        (
+            "func f(_ actor: Int) { actor\ndefer { try! Task.checkCancellation() } }",
+            "forceTry",
+            2,
+            9,
+        ),
+        (
+            "func f(_ actor: Int) { actor\nrepeat { try! Task.checkCancellation() } while false }",
+            "forceTry",
+            2,
+            10,
+        ),
+        (
+            "func f(_ actor: Int) { _ = actor\nTask { try! Task.checkCancellation() } }",
+            "forceTry",
+            2,
+            8,
+        ),
+        (
+            "func f(_ actor: Int) {\n let x =\n actor\n Task { try! Task.checkCancellation() }\n _ = x }",
+            "forceTry",
+            4,
+            9,
+        ),
+        (
+            "func f(_ actor: Bool, _ v: Any) {\n  guard actor else { v as! Int; return }\n}",
+            "forceCast",
+            2,
+            24,
+        ),
+        (
+            "func f(_ actor: Bool, x: Int) { switch x { case 0: guard actor else { fallthrough }; print(1)\ndefault: break } }",
+            "fallthrough",
+            1,
+            71,
+        ),
+        (
+            "func f(_ actor: Int, _ x: Int) {\n _ = actor\n loop: switch x {\n case 0: fallthrough\n default: break }\n}",
+            "fallthrough",
+            4,
+            10,
+        ),
+        (
+            "func f(_ actor: Int, _ x: Int, _ flag: Bool) {\n switch x {\n case 0: _ = actor\n default:\n  if flag { try! Task.checkCancellation() }\n }\n}",
+            "forceTry",
+            5,
+            13,
+        ),
+        (
+            "actor\nA { func f(){ try! Task.checkCancellation() } }",
+            "forceTry",
+            2,
+            15,
+        ),
+    ] {
+        expectKeyword(source, rule, Some((line, column)));
+    }
+    for header in [
+        "actor\nA",
+        "public actor A",
+        "struct X {}\nactor A",
+        "f()\nactor A",
+    ] {
+        expectKeyword(&format!("{header} {{ fallthrough"), "fallthrough", None);
+    }
+}
+
+#[test]
+fn scopedImportsNeverClaimTheNextExecutableBlock() {
+    for header in [
+        "struct Foundation.URL",
+        "class Foundation.JSONDecoder",
+        "enum Foundation.ComparisonResult",
+        "protocol Swift.Sequence",
+    ] {
+        for gap in [" ", "  ", " /* name */ ", "\t"] {
+            let start = format!("import{gap}{header}\n");
+            expectKeyword(
+                &format!("{start}if CommandLine.argc > 0 {{ try! Task.checkCancellation() }}"),
+                "forceTry",
+                Some((2, 27)),
+            );
+            expectKeyword(
+                &format!(
+                    "{start}switch CommandLine.argc {{ case 0: fallthrough\ndefault: break }}"
+                ),
+                "fallthrough",
+                Some((2, 35)),
+            );
+            expectKeyword(
+                &format!("{start}if flag {{ v as! Int }}"),
+                "forceCast",
+                Some((2, 13)),
+            );
+            expectKeyword(&format!("{start}struct T {{ v as! Int"), "forceCast", None);
+        }
+    }
+}
+
+#[test]
+fn attributedArgumentLabelsDoNotHideTransfersInTheBody() {
+    let builder = "@resultBuilder struct B { static func buildBlock(_ x: Int) -> Int { x } }\n";
+    for signature in [
+        "func f(@B fallthrough body: () -> Int) {}",
+        "struct S { init(@B fallthrough body: () -> Int) {} }",
+        "func f<T>(_: T, @B fallthrough body: () -> Int) {}",
+        "func f(@B fallthrough: () -> Int) {}",
+    ] {
+        expectKeyword(&format!("{builder}{signature}"), "fallthrough", None);
+    }
+    let body = "func f(@B fallthrough body: () -> Int) { switch body() { case 0: fallthrough\ndefault: break } }";
+    expectKeyword(&format!("{builder}{body}"), "fallthrough", Some((2, 66)));
+    expectKeyword(
+        "f({ switch n { case 0: fallthrough\ndefault: break } })",
+        "fallthrough",
+        Some((1, 24)),
+    );
+}
+
+#[test]
+fn onlyConditionalMemberAccessCarriesAnOperandAcrossEndif() {
+    for gap in ["\r", "\n", "\r\n"] {
+        for (source, line) in [
+            ("let y = V()\n#if true\n .a()\n#endif\n as! Int", 5),
+            ("v\n#if A\n .a\n#else\n .b\n#endif\n as! Int", 7),
+            ("v\n#if A\n .a\n#elseif B\n .b\n#endif\n as! Int", 7),
+            ("v\n#if A\n#if B\n .a\n#endif\n#endif\n as! Int", 7),
+            ("v\n#if A\n .a\n#endif\n#if B\n .b\n#endif\n as! Int", 8),
+        ] {
+            expectKeyword(&source.replace('\n', gap), "forceCast", Some((line, 2)));
+        }
+        for source in [
+            "#endif\nas! Int",
+            "v\n#if false\n#else\n .b()\n#endif\n as! Int",
+            "v\n#if false\n#elseif true\n .b()\n#endif\n as! Int",
+            "#if A\n.a()\n#endif\nas! Int",
+            "v\n#if A\nlet x = 1\n#endif\nas! Int",
+            "v\n#if A\n#if B\nlet x = 1\n#endif\n#endif\nas! Int",
+            "v\n#if A\n.a()\n#endif\n#if B\n#endif\nas! Int",
+            "v\n#if A\nx\n#else\n.b\n#endif\nas! Int",
+        ] {
+            expectKeyword(&source.replace('\n', gap), "forceCast", None);
+        }
+    }
+}
+
+#[test]
+fn unfinishedExpressionsKeepActorAsAnOperandAcrossALineBreak() {
+    for operation in [
+        "a ??",
+        "a +",
+        "a -",
+        "a *",
+        "a /",
+        "a >",
+        "a <",
+        "a ==",
+        "a >>",
+        "a +=",
+        "a &&",
+        "a ||",
+        "a ...",
+        "true ? a :",
+        "await",
+        "try?",
+        "try!",
+        "try",
+    ] {
+        for gap in ["\n", "\r\n", " /* next */\n"] {
+            let start = format!("let x = {operation}{gap} actor\n");
+            expectKeyword(
+                &format!("{start} outer: do {{ v as! Int }}"),
+                "forceCast",
+                Some((3, 16)),
+            );
+            expectKeyword(
+                &format!("{start} loop: switch n {{ case 0: fallthrough\ndefault: break }}"),
+                "fallthrough",
+                Some((3, 27)),
+            );
+            if operation != "try!" {
+                expectKeyword(
+                    &format!("{start} Task {{ try! Task.checkCancellation() }}"),
+                    "forceTry",
+                    Some((3, 9)),
+                );
+            }
+        }
+    }
+    for statement in ["f()", "v!", "let x = 1", "struct T {}", "@MainActor"] {
+        expectKeyword(
+            &format!("{statement}\nactor A {{ try! g()"),
+            "forceTry",
+            None,
+        );
+    }
+}
+
+#[test]
+fn aFunctionMemberCannotStartAParameterList() {
+    for (source, column) in [
+        ("x.func + (try! g())", 11),
+        ("call(func: (try! g()))", 13),
+        ("(func: (try! g()), other: 1)", 9),
+        ("[x.func, (try! g())]", 11),
+        ("x.func?(try! g())", 9),
+        ("x.func!(try! g())", 9),
+        ("y.func = (try! g(), 2)", 11),
+        ("x. /* comment */ func == (try! g())", 27),
+    ] {
+        expectKeyword(source, "forceTry", Some((1, column)));
+    }
+    expectKeyword("func f(try! g()", "forceTry", None);
+    expectKeyword("func f(_ x: Int = try! g()) {}", "forceTry", Some((1, 19)));
+}
+
+#[test]
+fn keyPathSubscriptsCanUseTransferLabels() {
+    for expression in [
+        "\\S.[fallthrough: 1]",
+        "\\.[fallthrough: 1]",
+        "\\[S].[0][fallthrough: 1]",
+        "\\S[fallthrough: 1]",
+        "[S()].map(\\.[fallthrough: 1])",
+        "\\S.self[fallthrough: 1]",
+    ] {
+        expectKeyword(expression, "fallthrough", None);
+        expectKeyword(
+            &format!("{expression}\nswitch x {{ case 0: fallthrough\ndefault: break }}"),
+            "fallthrough",
+            Some((2, 20)),
+        );
+    }
+}
+
+#[test]
+fn unwrapsAndMissingOperandsHaveSeparateCastAndDeclarationRoles() {
+    for (source, column) in [
+        ("!as! T", 2),
+        ("a! as! Any", 4),
+        ("a!! as! Int", 5),
+        ("a?.b as! Int", 6),
+        ("try! as! T", 6),
+        ("try? as! T", 6),
+        ("v as? as! T", 7),
+    ] {
+        expectKeyword(source, "forceCast", Some((1, column)));
+    }
+    for source in ["as? as! T", "as! as! T", "x > as! T", "! as! T", "? as! T"] {
+        expectKeyword(source, "forceCast", None);
+    }
+}
+
+#[test]
+fn aReservedWordAfterAnActorValueLeavesTheClosureExecutable() {
+    for (head, attempt, cast, attemptColumn, castColumn) in [
+        (
+            "func f(_ actor: Int, _ v: Any) -> () -> Int",
+            "return { try! Task.checkCancellation(); return 0 }",
+            "return { v as! Int }",
+            10,
+            12,
+        ),
+        (
+            "func f(_ actor: Int, _ v: Any) throws",
+            "try { try! Task.checkCancellation() }()",
+            "try { v as! Int }()",
+            7,
+            9,
+        ),
+        (
+            "func f(_ actor: Int, _ v: Any, _ e: any Error) throws",
+            "throw { try! Task.checkCancellation(); return e }()",
+            "throw { v as! any Error }()",
+            9,
+            11,
+        ),
+    ] {
+        for (gap, indent) in [("\n", 0), ("\r", 0), ("\r\n  ", 2), ("\n/* pause */ ", 12)] {
+            let source = format!("{head} {{ actor{gap}{attempt} }}");
+            expectKeyword(&source, "forceTry", Some((2, attemptColumn + indent)));
+            expectKeyword(&source, "forceCast", None);
+            let source = format!("{head} {{ actor{gap}{cast} }}");
+            expectKeyword(&source, "forceCast", Some((2, castColumn + indent)));
+            expectKeyword(&source, "forceTry", None);
+        }
+    }
+    for name in ["`return`", "`try`", "await", "open", "actor"] {
+        let source = format!("actor\n{name} {{ try! g() }}");
+        expectKeyword(&source, "forceTry", None);
+        let source = format!("actor\n{name} {{ v as! Int }}");
+        expectKeyword(&source, "forceCast", None);
+    }
+}
+
+#[test]
+fn subscriptLabelsFollowSpecializationsButNotStandaloneCollections() {
+    for base in [
+        "Box<Int>",
+        "Box< Int >",
+        "Box<(Int, Int)>",
+        "Box<() -> Int>",
+        "Box<[String: Int]>",
+        "Box<Box<Int>>",
+        "Box<Box<Int>?>",
+        "\\Box<Int>",
+        "\\Box<Int>?",
+        "\\Box<Int>!",
+        "\\Box<Box<Int>>?",
+        "\\Box<Box<Box<Float>>>",
+    ] {
+        for gap in ["", " ", "/* next */"] {
+            let source = format!("{base}{gap}[fallthrough: 1]");
+            expectKeyword(&source, "fallthrough", None);
+            expectKeyword(
+                &format!("{source}\nswitch v {{ case 0: fallthrough\ndefault: break }}"),
+                "fallthrough",
+                Some((2, 20)),
+            );
+        }
+    }
+    for (base, column) in [
+        ("", 2),
+        ("v>", 4),
+        ("v>>", 5),
+        ("v > ", 6),
+        ("v()~~~", 8),
+        ("Box<Int>>", 11),
+        ("Box<Int>+", 11),
+        ("a < b; v>", 11),
+        ("Box<Int>; v>", 14),
+        ("Box<Int> + v>", 15),
+        ("Box<Box<Int>> + v>", 20),
+        ("<Int>", 7),
+    ] {
+        expectKeyword(
+            &format!("{base}[fallthrough: 1]"),
+            "fallthrough",
+            Some((1, column)),
+        );
+    }
+    expectKeyword("\\S.\n[fallthrough: 1]", "fallthrough", None);
+    for base in ["a", "Box<Int>"] {
+        for gap in ["\r", "\n", "\r\n"] {
+            expectKeyword(
+                &format!("{base}{gap}[fallthrough: 1]"),
+                "fallthrough",
+                Some((2, 2)),
+            );
+        }
+    }
+}
+
+#[test]
+fn aLineBreakCanEndAContextualPrefixBeforeAnActorDeclaration() {
+    for prefix in ["unsafe", "copy", "consume", "borrow"] {
+        for gap in ["\n", " /* gap */\n", "\r\n"] {
+            let start = format!("let x = {prefix}{gap} actor\n");
+            expectKeyword(
+                &format!("{start} outer: do {{ v as! Int }}"),
+                "forceCast",
+                None,
+            );
+            expectKeyword(
+                &format!("{start} Task {{ try! Task.checkCancellation() }}"),
+                "forceTry",
+                None,
+            );
+            expectKeyword(
+                &format!("{start} loop: switch n {{ case 0: fallthrough\ndefault: break }}"),
+                "fallthrough",
+                None,
+            );
+        }
+    }
+    for gap in [" ", " /* gap */ "] {
+        let start = format!("let x = unsafe{gap}actor\n");
+        expectKeyword(
+            &format!("{start} outer: do {{ v as! Int }}"),
+            "forceCast",
+            Some((2, 16)),
+        );
+        expectKeyword(
+            &format!("{start} Task {{ try! Task.checkCancellation() }}"),
+            "forceTry",
+            Some((2, 9)),
+        );
+        expectKeyword(
+            &format!("{start} loop: switch n {{ case 0: fallthrough\ndefault: break }}"),
+            "fallthrough",
+            Some((2, 27)),
+        );
+    }
+}

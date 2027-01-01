@@ -26,6 +26,25 @@ impl Position {
         Some(position)
     }
 
+    // Lint JSON counts UTF-16 units and treats each CR and LF as a new line.
+    pub(super) fn advanceLint(&mut self, source: &str, start: usize) {
+        let segment = &source[self.offset..start];
+        let content = if self.offset == 0 {
+            segment.strip_prefix('\u{feff}').unwrap_or(segment)
+        } else {
+            segment
+        };
+        for value in content.chars() {
+            if matches!(value, '\r' | '\n') {
+                self.line += 1;
+                self.column = 1;
+            } else {
+                self.column += value.len_utf16();
+            }
+        }
+        self.offset = start;
+    }
+
     // Each inspection supplies ordered offsets in the same UTF-8 revision.
     pub(super) fn advance(&mut self, source: &str, start: usize) {
         for &byte in &source.as_bytes()[self.offset..start] {
@@ -72,5 +91,32 @@ mod Tests {
             assert_eq!(Position::at(source, offset), None);
         }
         assert_eq!(Position::at("", 0), Some(Position::start()));
+    }
+
+    #[test]
+    fn lintPositionsExcludeOnlyTheFirstMarkAndCountBothBytesOfAnEnding() {
+        let source = "\u{feff}π\t💡e\u{301}\r\nA\n\u{feff}\rZ";
+        let mut cursor = Position::start();
+        for (index, line, column) in [
+            (0, 1, 1),
+            (3, 1, 1),
+            (5, 1, 2),
+            (6, 1, 3),
+            (10, 1, 5),
+            (11, 1, 6),
+            (13, 1, 7),
+            (14, 2, 1),
+            (15, 3, 1),
+            (16, 3, 2),
+            (17, 4, 1),
+            (20, 4, 2),
+            (21, 5, 1),
+            (22, 5, 2),
+        ] {
+            for _ in 0..2 {
+                cursor.advanceLint(source, index);
+                assert_eq!((cursor.line, cursor.column), (line, column), "{index}");
+            }
+        }
     }
 }

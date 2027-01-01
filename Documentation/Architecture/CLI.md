@@ -8,8 +8,8 @@ CLI is the composition root. It builds the local reader and writer, Swift inspec
 | --- | --- |
 | `check [--] <file>...` | Report findings in the original source. Never write. |
 | `fix [--] <file>...` | Publish verified changes and report remaining findings in the result. |
-| `check --rule <name> [--reporter xcode\|json] [--] <file>...` | Check one boundary rule. |
-| `fix --rule <name> [--] <file>...` | Verify and publish changes from that rule only. |
+| `check --rule <name> [--reporter xcode\|json] [--] <file>...` | Run one supported rule. |
+| `fix --rule <name> [--] <file>...` | Apply that rule or validate the input for a read-only rule. |
 | `rules [--config <file>]` | List native rule selections and shared preferences without checking source files. |
 | `-h` or `--help` | Print usage to standard output. |
 | `--version` | Print the program name and package version to standard output. |
@@ -27,7 +27,7 @@ Tests interleave a missing profile, a valid mixed selection, an unknown name and
 
 ## Selected checks
 
-Pass one qualified name from the [boundary register](Rules.md) before the paths.
+Pass one qualified name from the [rule register](Rules.md) before the paths.
 The optional reporter can precede or follow the rule option in check mode.
 A duplicate flag, invalid name or unsupported reporter fails before source access.
 The command does not combine an explicit selection with the declaration checks or load a profile.
@@ -35,21 +35,29 @@ The command does not combine an explicit selection with the declaration checks o
 SwiftInspector uses scanForRules for each selected check and for its candidate revision.
 This scan exposes comments in interpolations and preserves backtick names.
 Declaration checks keep the original scan method.
-Verifier requests a boundary revision for that same name. The file jobs and writer are unchanged.
+Only a boundary fix requests a boundary revision from Verifier.
+A read-only fix runs CheckJob and discards findings. Failed reads or scans still fail the command.
 The scanner can accept declarations outside the parser subset. Only a complete scan can produce a report.
 
-The default reporter for one rule is xcode. Both families use the diagnostic line and column one.
-Lint warnings use standard output and return 0. Format errors use standard error and return 1.
+The default reporter for one rule is xcode. Boundary checks use column one. Keyword checks report the one-based UTF-8 byte column.
+A CRLF counts as one line break for Xcode.
+Lint findings use standard output. Warnings return 0 and errors return 2. Format errors use standard error and return 1.
 An empty check returns 0. A successful fix returns 0 without output.
 Operational errors still use standard error and return 2.
 
 The JSON reporter writes one array to standard output, with ordered records across paths.
-Each record has file, line, reason and rule_id. Lint includes a null character, Warning severity and type.
+Each record has file, line, reason and rule_id. Lint records add character, severity and type. Boundary warnings have a null character.
+Keyword records count one-based UTF-16 units and ignore an initial byte order mark.
+Keyword records count CR and LF separately. Boundary records keep a CRLF pair together.
 A format difference returns 1 and prints one failure summary to standard error.
 A file error takes priority. Other successful checks can still contribute rows to the array.
-A failed output stream stops the run. Discard any partial output after status 2.
+The reporter escapes the JSON file path once per file. It groups JSON records and Xcode lint lines into writes.
+It writes a group when it reaches 16 KiB, after finishing the current record. It flushes the rest before another path.
+A failed output stream stops the run. Discard partial reports.
+A complete error report can also return 2. Check the error stream and the full array before consuming the results.
 
 The tests cover option order, partial writes, failed flushes, string escaping, multi-file order and generated line runs.
+They check the exact group limit and failures partway through a large report.
 The executable tests check one guarded replacement, source drift, failed publication and repeat calls.
 
 ## Declaration checks

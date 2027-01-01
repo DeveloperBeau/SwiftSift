@@ -4,7 +4,7 @@
 
 - Trap. Character counts disagree with Swift byte columns when a name contains a multibyte scalar.
 - Evidence. A byte order mark followed by `let π=1` puts the assignment sign in column ten. A CRLF after the value advances one line.
-- Rule. Use the exact bytes for the reported revision. Count a CRLF once.
+- Rule. Use the exact bytes for the reported revision. Count a CRLF once for Xcode.
 
 ## Batch errors
 
@@ -41,3 +41,15 @@
 - Trap. Successful per-file writes do not prove that a JSON report is complete.
 - Evidence. The output double accepted a finding and rejected the final flush after the closing bracket.
 - Rule. Check the final flush and fail before writing the format summary if it does not succeed.
+
+## Lint report coordinates
+
+- Trap. A byte column and a UTF-16 position can refer to different characters on the same line.
+- Evidence. After a byte order mark, a Greek letter, an emoji, a semicolon and a space, the Xcode column is 12. The lint JSON character is 6. After CRLF, their line numbers also differ.
+- Rule. Advance over the original revision using the selected reporter's units. Reset both coordinates for each file.
+
+## Large reports
+
+- Trap. Writing each field separately repeats output work for every finding.
+- Evidence. A four-file workload with 3,600 findings ran faster when the reporter combined complete records. An interrupted group can still leave a partial array.
+- Rule. Escape the path once per file. Bound the pending bytes and stop on the first write or flush error.

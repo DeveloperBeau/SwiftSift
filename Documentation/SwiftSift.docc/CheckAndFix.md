@@ -34,6 +34,29 @@ sift check -- Example.swift
 Each command now returns 0. The result is `let limit = 1`.
 An unchanged fix skips publication. Verify the diff before committing.
 
+### Check a keyword
+
+Select one rule at a time. The following checks only report findings.
+You decide how to handle a failed cast, a thrown error or a transfer between switch cases.
+
+| Name | Report |
+| --- | --- |
+| `lint/forceCast` | An error at `as!`. |
+| `lint/forceTry` | An error at `try!`. |
+| `lint/fallthrough` | A warning at `fallthrough`. |
+
+```sh
+sift check --rule lint/forceCast -- Example.swift
+sift check --rule lint/forceTry --reporter json -- Example.swift
+sift check --rule lint/fallthrough -- Example.swift
+```
+
+An error finding returns 2. A warning alone returns 0.
+A fix checks that it can read and scan the file. It returns 0 without changing the source on success.
+These checks use local syntax. They do not validate a complete Swift program or resolve types.
+Each file can have up to 1024 nested scopes and 1024 nested conditional compilation blocks.
+Each selected rule can return up to 65,536 findings for one file.
+
 ### Run one file boundary rule
 
 Choose exactly one qualified name. The command runs only that check.
@@ -61,14 +84,14 @@ A formatter check returns 1 when it proposes a change. See <doc:Diagnostics> for
 The fix is quiet on success. It leaves unrelated spacing and imports unchanged.
 
 These rules require a complete lexical scan. They can check declarations outside the default parser's subset.
-The selected checks support backtick names, string interpolation, multiline continuations and simple single-line regex literals.
-Extended regex delimiters still stop the scan.
-They do not establish that the file compiles. Scanner errors and ambiguous directives stop processing that file.
+Selected checks recognize backtick names, string interpolation, multiline continuations and simple bare regex literals separated from the previous token.
+The scan does not validate the entire Swift grammar. A regex next to a keyword can look like code.
+Extended regex delimiters, scanner errors and ambiguous directives stop processing that file.
 A comment containing the selected family's directive marker returns an error, even inside an interpolation.
 The same marker in ordinary string text is data.
 An interpolation can nest up to 32 levels. Each expression can contain up to 1024 nested delimiters.
 A possible bare regex before that marker also stops the check. This can include division without spaces.
-The rules preserve the byte order mark and treat a CRLF pair as one ending.
+The boundary corrections preserve the byte order mark and treat a CRLF pair as one ending.
 A reference tool may remove additional bytes on these inputs.
 
 ### Supply more files

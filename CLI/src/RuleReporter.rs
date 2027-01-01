@@ -1,9 +1,10 @@
+use crate::SelectionMode::SelectedRule;
 use crate::{Coordinates::Position, Diagnostics};
-use Entities::{BoundaryRule, Finding};
+use Entities::Finding;
 use std::io::{self, Write};
 
 pub(super) struct RuleReporter<'a> {
-    rule: Option<BoundaryRule>,
+    rule: Option<SelectedRule>,
     isJSON: bool,
     hasRows: bool,
     output: &'a mut dyn Write,
@@ -12,7 +13,7 @@ pub(super) struct RuleReporter<'a> {
 
 impl<'a> RuleReporter<'a> {
     pub(super) fn new(
-        rule: Option<BoundaryRule>,
+        rule: Option<SelectedRule>,
         isJSON: bool,
         output: &'a mut dyn Write,
         diagnostics: &'a mut dyn Write,
@@ -59,32 +60,53 @@ impl<'a> RuleReporter<'a> {
             return Ok(status);
         };
         let title = rule.title();
+        let hasColumn = matches!(rule, SelectedRule::diagnostic(_));
+        let (severity, level) = if rule.isError() {
+            ("Error", "error")
+        } else {
+            ("Warning", "warning")
+        };
+        // Escape each project path once. Bound pending output to one chunk and its final record.
+        let mut prefix = Vec::new();
+        if self.isJSON {
+            prefix.extend_from_slice(b"{\"file\":");
+            quoted(&mut prefix, path)?;
+            prefix.extend_from_slice(b",\"line\":");
+        }
+        let mut records = Vec::new();
         let mut position = Position::start();
         for finding in findings {
-            position.advance(source, finding.span.start());
+            if self.isJSON && hasColumn {
+                position.advanceLint(source, finding.span.start());
+            } else {
+                position.advance(source, finding.span.start());
+            }
             let line = position.line;
             let reason = &finding.message;
             let name = &finding.ruleID;
             if self.isJSON {
-                self.output
-                    .write_all(if self.hasRows { b"," } else { b"[" })?;
-                self.hasRows = true;
-                write!(self.output, "{{\"file\":")?;
-                quoted(self.output, path)?;
-                write!(self.output, ",\"line\":{line},\"reason\":")?;
-                quoted(self.output, reason)?;
-                self.output.write_all(b",\"rule_id\":")?;
-                quoted(self.output, name)?;
+                records.push(if self.hasRows { b',' } else { b'[' });
+                records.extend_from_slice(&prefix);
+                write!(records, "{line},\"reason\":")?;
+                quoted(&mut records, reason)?;
+                records.extend_from_slice(b",\"rule_id\":");
+                quoted(&mut records, name)?;
                 if let Some(title) = title {
-                    self.output
-                        .write_all(b",\"character\":null,\"severity\":\"Warning\",\"type\":")?;
-                    quoted(self.output, title)?;
+                    if hasColumn {
+                        write!(records, ",\"character\":{}", position.column)?;
+                    } else {
+                        records.extend_from_slice(b",\"character\":null");
+                    }
+                    write!(records, ",\"severity\":\"{severity}\",\"type\":")?;
+                    quoted(&mut records, title)?;
                 }
-                self.output.write_all(b"}")?;
+                records.push(b'}');
+                self.hasRows = true;
             } else if let Some(title) = title {
+                let column = if hasColumn { position.column } else { 1 };
                 writeln!(
-                    self.output,
-                    "{path}:{line}:1: warning: {title} Violation: {reason} ({name})"
+                    records,
+                    "{path}:{line}:{column}: {level}: {title} Violation: {reason} ({name})"
                 )?;
             } else {
                 writeln!(
@@ -92,13 +114,22 @@ impl<'a> RuleReporter<'a> {
                     "{path}:{line}:1: error: ({name}) {reason}"
                 )?;
             }
+            if records.len() >= 16 * 1024 {
+                self.output.write_all(&records)?;
+                records.clear();
+            }
         }
         if self.isJSON || title.is_some() {
+            self.output.write_all(&records)?;
             self.output.flush()?;
         } else {
             self.diagnostics.flush()?;
         }
-        Ok(u8::from(title.is_none()))
+        Ok(if rule.isError() {
+            2
+        } else {
+            u8::from(title.is_none())
+        })
     }
 
     pub(super) fn finish(&mut self, status: u8) -> io::Result<u8> {
@@ -116,7 +147,7 @@ impl<'a> RuleReporter<'a> {
 }
 
 // Copy UTF-8 runs verbatim. Only JSON delimiters and control bytes require escapes.
-fn quoted(stream: &mut dyn Write, value: &str) -> io::Result<()> {
+fn quoted(stream: &mut impl Write, value: &str) -> io::Result<()> {
     stream.write_all(b"\"")?;
     let mut start = 0;
     for (index, byte) in value.bytes().enumerate() {

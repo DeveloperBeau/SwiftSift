@@ -20,7 +20,7 @@ The import set borrows names and holds at most the number of distinct names in a
 ## File boundaries
 
 The boundary analysis accepts one BoundaryRule and a complete lexical scan.
-It runs separately from declaration checks. The [command](CLI.md) accepts one explicit boundary selection per check or fix.
+It runs separately from declaration checks. The [command](CLI.md) accepts one explicit selection per check or fix.
 
 | Selection | Rule ID | Trigger and diagnostic point | Proposed change |
 | --- | --- | --- | --- |
@@ -46,3 +46,44 @@ More than 65536 changes in one source return an error without partial results.
 
 The tests check exact messages, identifiers, positions, replacements, ending frequencies and the report limit.
 Generated prefixes mix all four supported whitespace bytes. A separate flow test joins the scanner, rule and verifier.
+
+## Keyword checks
+
+The diagnostic analysis accepts one DiagnosticRule and the complete lexical scan.
+It uses the same source, control character and directive checks as boundary analysis.
+The limit is 65,536 findings per file and selected rule.
+
+| Selection | Rule ID | Trigger | Severity |
+| --- | --- | --- | --- |
+| `lint/forceCast` | `force_cast` | A value followed by `as!` | Error |
+| `lint/forceTry` | `force_try` | A forced attempt with `try!` | Error |
+| `lint/fallthrough` | `fallthrough` | A transfer to the next case | Warning |
+
+Each finding spans the original keyword and excludes the exclamation mark.
+The analysis returns the findings in order. It never proposes an edit.
+It ignores comments, quoted identifiers, literal text and member names.
+A real expression inside a string interpolation is code.
+A gap or comment before an exclamation mark prevents a match.
+
+The scanner tracks local expression context and up to 1024 nested scopes.
+It distinguishes call labels, attributed parameter names and enum cases from statements.
+Type headers open member lists. A keyword in a parameter label cannot start a type header.
+A scoped import has no body. A variable named `actor` can precede a branch or a closure call.
+An operand on the next line of an unfinished expression cannot start an actor declaration.
+A reserved word after `actor` cannot name a type unless it is quoted.
+`await` can continue an expression on the next line. `unsafe` needs its operand on the same line.
+A member named `func` does not introduce a parameter list.
+A key path can use a period before a subscript label.
+A subscript can follow nested type arguments on the same line.
+The scanner counts possible opening angles and grouped closing angles without storing type names.
+A period can name a member on the same line. A line break before the keyword starts a new context.
+The check separates conditional compilation expressions from the first line of the guarded branch.
+Up to 1024 conditional compilation blocks can nest independently of the scope limit.
+A first branch that starts with member access keeps the base value for a cast after `#endif`.
+An empty first branch does not extend the value.
+This check does not resolve types or validate a complete Swift grammar.
+A compact bare regex after a keyword can expose its text as code.
+Incomplete or ambiguous syntax can give a different result from the compiler.
+
+Keyword tests cover malformed streams, original spans, clean alternatives, generated gaps and all three limits.
+Command tests exercise real source scans, fix attempts and both reporters.
