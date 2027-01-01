@@ -1,4 +1,6 @@
 //! Full command execution with in-memory files and captured output.
+#[path = "Support/ConfiguredRules.rs"]
+mod ConfiguredRules;
 #[path = "Support/RuleReports.rs"]
 mod RuleReports;
 #[path = "Support/Closed.rs"]
@@ -14,6 +16,9 @@ struct Files {
     data: RefCell<BTreeMap<String, String>>,
     events: RefCell<Vec<String>>,
     rejected: Option<String>,
+    guards: RefCell<Vec<String>>,
+    readAlias: Option<&'static str>,
+    writeAlias: Option<&'static str>,
 }
 
 impl Files {
@@ -27,6 +32,9 @@ impl Files {
             ),
             events: RefCell::new(vec![]),
             rejected: rejected.map(str::to_owned),
+            guards: RefCell::new(vec![]),
+            readAlias: None,
+            writeAlias: None,
         }
     }
 
@@ -53,7 +61,36 @@ impl Files {
     }
 }
 
+fn selected(files: &Files, arguments: &[&str]) -> (u8, String, String) {
+    let mut output = vec![];
+    let mut diagnostics = vec![];
+    let status = CLI::run(
+        arguments.iter().map(OsString::from),
+        files,
+        files,
+        &mut output,
+        &mut diagnostics,
+    );
+    (
+        status,
+        String::from_utf8(output).unwrap(),
+        String::from_utf8(diagnostics).unwrap(),
+    )
+}
+
 impl SourceReading for Files {
+    fn readDistinct(&self, path: &str, protected: &str) -> Result<String, String> {
+        assert!(self.data.borrow().contains_key(protected));
+        assert_ne!(path, protected);
+        self.guards
+            .borrow_mut()
+            .push(format!("read {path} excluding {protected}"));
+        if self.readAlias == Some(path) {
+            return Err("Alias on read".into());
+        }
+        self.read(path)
+    }
+
     fn read(&self, path: &str) -> Result<String, String> {
         self.events.borrow_mut().push(format!("read {path}"));
         self.data
@@ -65,6 +102,24 @@ impl SourceReading for Files {
 }
 
 impl SourceWriting for Files {
+    fn replaceDistinct(
+        &self,
+        path: &str,
+        original: &str,
+        replacement: &str,
+        protected: &str,
+    ) -> Result<(), String> {
+        assert!(self.data.borrow().contains_key(protected));
+        assert_ne!(path, protected);
+        self.guards
+            .borrow_mut()
+            .push(format!("write {path} excluding {protected}"));
+        if self.writeAlias == Some(path) {
+            return Err("Alias on write".into());
+        }
+        self.replace(path, original, replacement)
+    }
+
     fn replace(&self, path: &str, original: &str, replacement: &str) -> Result<(), String> {
         self.events
             .borrow_mut()

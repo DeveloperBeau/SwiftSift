@@ -23,8 +23,8 @@ impl SourceWriting for Forbidden {
 
 const Help: &str = concat!(
     "Usage: sift <check|fix> [--] <file>...\n",
-    "       sift check --rule <name> [--reporter xcode|json] [--] <file>...\n",
-    "       sift fix --rule <name> [--] <file>...\n",
+    "       sift check --rule <name> [--config <file>] [--reporter xcode|json] [--] <file>...\n",
+    "       sift fix --rule <name> [--config <file>] [--] <file>...\n",
     "       sift rules [--config <file>]\n",
     "       sift --help\n",
     "       sift --version\n\n",
@@ -32,6 +32,7 @@ const Help: &str = concat!(
     "Select one check with --rule. Read-only checks are lint/forceCast,\n",
     "lint/forceTry and lint/fallthrough. Fixable checks are lint/leadingWhitespace,\n",
     "lint/trailingNewline, format/linebreakAtEndOfFile and format/linebreaks.\n",
+    "Use --config with one lint rule to read native severity settings.\n",
     "check reports findings without writing.\n",
     "fix applies verified edits and reports remaining findings.\n"
 );
@@ -283,7 +284,7 @@ fn selectedRuleErrorsPrecedeEverySourceRead() {
     ] {
         expectUsage(args.into_iter().map(OsString::from).collect(), reason);
     }
-    for flag in ["--rule", "--reporter"] {
+    for flag in ["--rule", "--reporter", "--config"] {
         expectUsage(
             vec![
                 "check".into(),
@@ -293,5 +294,55 @@ fn selectedRuleErrorsPrecedeEverySourceRead() {
             ],
             "Arguments must use UTF-8.",
         );
+    }
+}
+
+#[test]
+fn malformedProfileArgumentsKeepTheirSpecificReasons() {
+    let name = "lint/trailingNewline";
+    let profile = "Expected a single native configuration file.";
+    let rule = "A configuration requires an explicit lint rule.";
+    let path = "Expected a nonempty path without control characters.";
+    for command in ["check", "fix"] {
+        for (suffix, reason) in [
+            (vec!["--config", "style", "A"], rule),
+            (
+                vec!["--config", "style", "--rule", "format/linebreaks", "A"],
+                rule,
+            ),
+            (vec!["--rule", name, "--config"], profile),
+            (vec!["--rule", name, "--config", "-cfg", "A"], profile),
+            (vec!["--rule", name, "--config", "", "A"], path),
+            (vec!["--rule", name, "--config", "a\tb", "A"], path),
+            (
+                vec!["--config", "cfg", "--config", "other", "--rule", name, "A"],
+                profile,
+            ),
+            (
+                vec!["--rule", name, "--config", "cfg", "--", "./cfg"],
+                "The configuration cannot be a source file.",
+            ),
+            (
+                vec!["--rule", name, "--config", "style", "--"],
+                "Expected at least one file path.",
+            ),
+        ] {
+            let mut args = vec![OsString::from(command)];
+            args.extend(suffix.into_iter().map(OsString::from));
+            expectUsage(args, reason);
+        }
+        for byte in 128..=255 {
+            expectUsage(
+                vec![
+                    command.into(),
+                    "--rule".into(),
+                    name.into(),
+                    "--config".into(),
+                    OsString::from_vec(vec![b'p', byte]),
+                    "A".into(),
+                ],
+                "Arguments must use UTF-8.",
+            );
+        }
     }
 }

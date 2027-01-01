@@ -6,6 +6,7 @@ use std::io::{self, Write};
 pub(super) struct RuleReporter<'a> {
     rule: Option<SelectedRule>,
     isJSON: bool,
+    isError: bool,
     hasRows: bool,
     output: &'a mut dyn Write,
     diagnostics: &'a mut dyn Write,
@@ -15,12 +16,14 @@ impl<'a> RuleReporter<'a> {
     pub(super) fn new(
         rule: Option<SelectedRule>,
         isJSON: bool,
+        isError: bool,
         output: &'a mut dyn Write,
         diagnostics: &'a mut dyn Write,
     ) -> Self {
         Self {
             rule,
             isJSON,
+            isError,
             hasRows: false,
             output,
             diagnostics,
@@ -61,7 +64,7 @@ impl<'a> RuleReporter<'a> {
         };
         let title = rule.title();
         let hasColumn = matches!(rule, SelectedRule::diagnostic(_));
-        let (severity, level) = if rule.isError() {
+        let (severity, level) = if self.isError {
             ("Error", "error")
         } else {
             ("Warning", "warning")
@@ -132,7 +135,7 @@ impl<'a> RuleReporter<'a> {
         } else {
             self.diagnostics.flush()?;
         }
-        Ok(if rule.isError() {
+        Ok(if self.isError {
             2
         } else {
             u8::from(title.is_none())

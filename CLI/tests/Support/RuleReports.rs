@@ -1,24 +1,7 @@
 #[path = "LineReports.rs"]
 mod LineReports;
 
-use super::{Closed, Files, OsString};
-
-fn selected(files: &Files, arguments: &[&str]) -> (u8, String, String) {
-    let mut output = vec![];
-    let mut diagnostics = vec![];
-    let status = CLI::run(
-        arguments.iter().map(OsString::from),
-        files,
-        files,
-        &mut output,
-        &mut diagnostics,
-    );
-    (
-        status,
-        String::from_utf8(output).unwrap(),
-        String::from_utf8(diagnostics).unwrap(),
-    )
-}
+use super::{Closed, Files, OsString, selected};
 
 #[test]
 fn selectedChecksMatchTheirJSONAndFixOnlyTheChosenGap() {

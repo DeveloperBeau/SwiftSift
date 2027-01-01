@@ -35,8 +35,7 @@ The first command uses the built-in selections. It does not search for a file.
 The second reads only the supplied profile.
 Look for lines such as `lint/emptyCount` and `analyze/unusedImport`.
 A successful listing returns 0. An unreadable file, bad selection or unsupported syntax returns 2.
-The list shows configuration choices. The check and fix commands do not load this profile.
-Choose one available boundary check with the rule option in <doc:CheckAndFix>.
+The list shows configuration choices. Only the checks in <doc:CheckAndFix> can run on their own.
 
 The default selection includes 101 lint checks and 112 formatting rules.
 Each omitted family inherits the corresponding SwiftLint 0.65.1 or SwiftFormat 0.64.8 selection.
@@ -59,6 +58,51 @@ The report includes `prefer trailingCommas over trailingComma`.
 The list command does not evaluate custom patterns, match paths or validate unrelated option values.
 Use UTF-8 with simple tables, strings, decimal integers, booleans, arrays and inline tables.
 The reader accepts up to one MiB of configuration text.
+
+### Apply a severity
+
+Pass one native profile to a selected lint check. Supply a readable regular file.
+Keep it separate from the source files. Do not use a symbolic link as the final path component.
+Sift does not search parent directories or read a SwiftLint or SwiftFormat configuration.
+
+```sh
+printf 'let count = value as! Int\n' > target/Cast.swift
+./target/release/sift check --rule lint/forceCast --config Examples/Kodeco/.swiftsift.toml -- target/Cast.swift
+./target/release/sift check --rule lint/forceCast -- target/Cast.swift
+```
+
+The first call reports a warning and returns 0. The second reports an error and returns 2.
+The same setting applies to Xcode and JSON output. The following example shows both accepted forms.
+
+```toml
+schema = 1
+
+[lint.settings]
+forceCast = "warning"
+forceTry = { severity = "warning" }
+fallthrough = "error"
+leadingWhitespace = "warning"
+trailingNewline = "error"
+```
+
+| Profile key | Default | Correction |
+| --- | --- | --- |
+| forceCast | error | None |
+| forceTry | error | None |
+| fallthrough | warning | None |
+| leadingWhitespace | warning | Remove leading whitespace |
+| trailingNewline | warning | Keep one complete ending |
+
+The keys are case sensitive. A level can use any ASCII case. Extra spaces inside a level are significant.
+A table needs a direct severity field. Other fields in that table are ignored.
+An omitted entry keeps its default. An invalid level on any of these five checks writes one warning to standard error and uses the default.
+Sift ignores unknown rule keys in `lint.settings`. It checks simple levels only for supported lint rules.
+Malformed TOML, a missing file or an invalid selection stops the command before checking files.
+
+An explicit rule and paths override the lists, inclusions and exclusions for this call.
+The command does not run the rest of the profile. It rejects the config option with declaration or format checks.
+A fix accepts the same profile. A severity changes reporting and status. It cannot enable a new correction.
+Use different files for the profile and source. A path alias discovered during a batch can fail after earlier writes.
 
 ### Translate a selection
 

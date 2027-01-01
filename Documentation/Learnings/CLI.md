@@ -59,3 +59,15 @@
 - Trap. Using the reported line number as an edit position can split a line ending.
 - Evidence. After one line of text and two CRLF pairs, the lint JSON warning is on line four. The editor warning is on line two.
 - Rule. Use the last byte of the extra ending for lint JSON only. Keep the physical break and the edit range intact.
+
+## A configured check
+
+- Trap. Filtering an explicit rule by a translated list can discard a valid severity.
+- Evidence. In the command test, an empty rule list and an excluded source still give a warning for a forced try. The next unconfigured run reports an error.
+- Rule. Use the explicit rule and source arguments. Apply the corresponding severity for this run alone.
+
+## A profile as a source
+
+- Trap. A different spelling of a profile path can reach a source command.
+- Evidence. The executable test gives two names the same file identity. It also makes the profile an alias after staging a replacement.
+- Rule. Reject a repeated path during parsing. Require identity checks at the file boundary for all other spellings.
