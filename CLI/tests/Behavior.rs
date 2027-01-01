@@ -23,12 +23,16 @@ impl SourceWriting for Forbidden {
 
 const Help: &str = concat!(
     "Usage: sift <check|fix> [--] <file>...\n",
+    "       sift check --rule <name> [--reporter xcode|json] [--] <file>...\n",
+    "       sift fix --rule <name> [--] <file>...\n",
     "       sift rules [--config <file>]\n",
     "       sift --help\n",
     "       sift --version\n\n",
     "Use rules to list selections and conflict preferences without checking sources.\n",
+    "Use --rule to select lint/leadingWhitespace, lint/trailingNewline,\n",
+    "format/linebreakAtEndOfFile or format/linebreaks.\n",
     "check reports findings without writing.\n",
-    "fix applies verified assignment spacing and reports remaining findings.\n"
+    "fix applies verified edits and reports remaining findings.\n"
 );
 
 fn invoke(args: Vec<OsString>) -> (u8, String, String) {
@@ -222,4 +226,71 @@ fn listingDefaultsNeverReadsASourceAndKeepsTheTwoConflictsVisible() {
     );
     assert!(lines[..101].windows(2).all(|p| p[0] < p[1]));
     assert!(lines[101..213].windows(2).all(|p| p[0] < p[1]));
+}
+
+#[test]
+fn selectedRuleErrorsPrecedeEverySourceRead() {
+    let usage = "Expected one check reporter, xcode or json.";
+    let dash = "Place -- before paths that start with a dash.";
+    let name = "lint/trailingNewline";
+    for (args, reason) in [
+        (vec!["check", "--rule"], "Expected a qualified rule name."),
+        (
+            vec!["fix", "--rule", "trailingNewline", "A"],
+            "Unsupported rule name.",
+        ),
+        (
+            vec!["check", "--rule", "lint/trailing_newline", "A"],
+            "Unsupported rule name.",
+        ),
+        (
+            vec!["fix", "--rule", "lint/forceCast", "A"],
+            "Unsupported rule name.",
+        ),
+        (
+            vec!["fix", "--rule", name, "--rule", name, "A"],
+            "Expected a single rule.",
+        ),
+        (vec!["check", "--reporter"], usage),
+        (vec!["check", "--reporter", "JSON", "A"], usage),
+        (
+            vec!["fix", "--rule", name, "--reporter", "json", "A"],
+            usage,
+        ),
+        (
+            vec!["check", "--reporter", "xcode", "--reporter", "json", "A"],
+            usage,
+        ),
+        (
+            vec!["check", "--reporter", "xcode", "A"],
+            "A reporter requires an explicit rule.",
+        ),
+        (
+            vec!["check", "--rule", name, "--reporter", "json", "--"],
+            "Expected at least one file path.",
+        ),
+        (
+            vec!["check", "--rule", name, "A", "--reporter", "json"],
+            dash,
+        ),
+        (vec!["check", "A", "--rule", name], dash),
+        (vec!["fix", "--rule", name, "A", "--"], dash),
+        (
+            vec!["fix", "--rule", name, "--", "A", "file\nB"],
+            "Expected a nonempty path without control characters.",
+        ),
+    ] {
+        expectUsage(args.into_iter().map(OsString::from).collect(), reason);
+    }
+    for flag in ["--rule", "--reporter"] {
+        expectUsage(
+            vec![
+                "check".into(),
+                flag.into(),
+                OsString::from_vec(vec![255]),
+                "A".into(),
+            ],
+            "Arguments must use UTF-8.",
+        );
+    }
 }

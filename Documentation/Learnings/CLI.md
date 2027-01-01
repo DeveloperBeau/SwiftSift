@@ -29,3 +29,15 @@
 - Trap. Printing names while parsing a profile can expose a partial selection as valid output.
 - Evidence. The profile test selects a valid name followed by a misspelling. Standard output must stay empty.
 - Rule. Resolve all names before writing any selection.
+
+## Selected reports
+
+- Trap. A lint warning can be mistaken for a failed format check.
+- Evidence. The trailing newline warning returns 0. A missing final line break under the formatter returns 1. Their JSON records have different fields.
+- Rule. Use the selected rule family for the record shape, stream and status. Preserve an operational failure across the batch.
+
+## Closing an array
+
+- Trap. Successful per-file writes do not prove that a JSON report is complete.
+- Evidence. The output double accepted a finding and rejected the final flush after the closing bracket.
+- Rule. Check the final flush and fail before writing the format summary if it does not succeed.

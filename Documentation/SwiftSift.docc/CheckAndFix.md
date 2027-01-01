@@ -34,6 +34,39 @@ sift check -- Example.swift
 Each command now returns 0. The result is `let limit = 1`.
 An unchanged fix skips publication. Verify the diff before committing.
 
+### Run one file boundary rule
+
+Choose exactly one qualified name. The command runs only that check.
+Put options before the paths. A check defaults to Xcode output.
+
+| Name | Correction |
+| --- | --- |
+| `lint/leadingWhitespace` | Remove leading spaces, tabs and line endings after a byte order mark. Keep a lone LF. |
+| `lint/trailingNewline` | Add LF to nonempty content or keep the first of several final line endings. |
+| `format/linebreakAtEndOfFile` | Append the prevailing ending when content lacks one. Ignore spaces and tabs after a line ending. |
+| `format/linebreaks` | Convert CR and CRLF to LF throughout the file, including multiline strings and comments. |
+
+For example, start with a fresh file that contains a function and has no last line break.
+
+```sh
+printf 'func refresh() {}' > Example.swift
+sift check --rule lint/trailingNewline -- Example.swift
+sift check --rule lint/trailingNewline --reporter json -- Example.swift
+sift fix --rule lint/trailingNewline -- Example.swift
+sift check --rule lint/trailingNewline --reporter json -- Example.swift
+```
+
+Both checks before the fix return 0 with a warning. The final check prints an empty array.
+A formatter check returns 1 when it proposes a change. See <doc:Diagnostics> for the streams and statuses.
+The fix is quiet on success. It leaves unrelated spacing and imports unchanged.
+
+These rules require a complete lexical scan. They can check declarations outside the default parser's subset.
+They do not establish that the file compiles. Scanner errors and ambiguous directives stop processing that file.
+A comment containing the selected family's directive marker returns an error.
+A possible bare regex before that marker also stops the check. This can include division without spaces.
+The rules preserve the byte order mark and treat a CRLF pair as one ending.
+A reference tool may remove additional bytes on these inputs.
+
 ### Supply more files
 
 ```sh
@@ -48,7 +81,7 @@ The command does not expand directories or resolve two spellings to the same fil
 ### Protect source files
 
 The command reads UTF-8 and checks the complete file before proposing edits.
-It reparses a proposed result and verifies a second pass before publishing it.
+It checks a proposed result again before publishing it.
 Use writable local files in trusted directories.
 Avoid concurrent editors. A lock only coordinates cooperating writers.
 

@@ -200,3 +200,57 @@ fn malformedFileBytesAlwaysFailBeforeWriting() {
         }
     }
 }
+
+#[test]
+fn selectedCommandsReachTheGuardedWriterOnceAndPreserveTheMark() {
+    let input = b"\xef\xbb\xbflet x=1\r\n\r\n";
+    let output = b"\xef\xbb\xbflet x=1\r\n";
+    for failure in [None, Some("concurrent"), Some("rename")] {
+        let files = Directory::new(input, failure);
+        let invoke = |mode: &str| {
+            let mut out = vec![];
+            let mut err = vec![];
+            let args =
+                ["sift", mode, "--rule", "lint/trailingNewline", "--", Source].map(OsString::from);
+            let code = super::run(args, &files, &mut out, &mut err);
+            (
+                code,
+                String::from_utf8(out).unwrap(),
+                String::from_utf8(err).unwrap(),
+            )
+        };
+        let warning = "A Folder/é.swift:2:1: warning: Trailing Newline Violation: Files should have a single trailing newline (trailing_newline)\n";
+        assert_eq!(invoke("check"), (0, warning.into(), String::new()));
+        assert_eq!(*files.source.borrow(), input);
+        assert_eq!((files.writes.get(), files.copies.get()), (0, 0));
+        if let Some(problem) = failure {
+            let concurrent = problem == "concurrent";
+            let reason = if concurrent {
+                "Source changed while opening"
+            } else {
+                "Cannot rename"
+            };
+            assert_eq!(
+                invoke("fix"),
+                (
+                    2,
+                    String::new(),
+                    format!("A Folder/é.swift: error: {reason}\n")
+                )
+            );
+            let expected: &[u8] = if concurrent { b"let x=2" } else { input };
+            assert_eq!(*files.source.borrow(), expected);
+            assert_eq!(
+                (files.writes.get(), files.copies.get()),
+                (1, usize::from(!concurrent))
+            );
+        } else {
+            for mode in ["fix", "fix", "check"] {
+                assert_eq!(invoke(mode), (0, String::new(), String::new()));
+                assert_eq!(*files.source.borrow(), output);
+                assert_eq!((files.writes.get(), files.copies.get()), (1, 1));
+            }
+        }
+        assert!(files.stage.borrow().is_none());
+    }
+}

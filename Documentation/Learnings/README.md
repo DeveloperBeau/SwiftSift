@@ -10,7 +10,7 @@
 - [LocalFiles](LocalFiles.md) records stale sources and safe cleanup.
 - [Check](Check.md) records source and proposal separation.
 - [Fix](Fix.md) records failures during publication.
-- [CLI](CLI.md) covers Swift byte columns, batch outcomes and source revisions.
+- [CLI](CLI.md) covers Swift byte columns, batch outcomes, source revisions and JSON output.
 - [Policy](Policy.md) records dependency, casing and documentation checks.
 - [RustSyntax](RustSyntax.md) covers the local Rust syntax visitor.
 - [RuleLab](RuleLab.md) records corrections, selection, aliases, process audit traps and benchmark isolation.

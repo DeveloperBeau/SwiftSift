@@ -42,6 +42,20 @@ An unsupported token points to its start. An unterminated string points to its o
 File access failures identify the file without a line or column.
 Use <doc:Diagnostics> to interpret the rule ID and UTF-8 position.
 
+### Select a single line ending check
+
+Use the same two inputs for a selected check. Keep both output streams in the build log.
+
+```sh
+set -eu
+"$SCRIPT_INPUT_FILE_0" check --rule lint/trailingNewline --reporter xcode -- "$SCRIPT_INPUT_FILE_1"
+```
+
+A lint warning appears in the Issue navigator and allows the build to continue.
+Use `format/linebreaks` to report non-LF endings as errors.
+A formatter error can fail the build even if a wrapper changes the exit code.
+Choose a read-only check for build phases and run the corresponding fix outside the build.
+
 ### Share a check across projects
 
 Use one aggregate target in the workspace.

@@ -4,6 +4,8 @@ mod Coordinates;
 mod Diagnostics;
 #[path = "Arguments.rs"]
 mod Options;
+#[path = "RuleReporter.rs"]
+mod Reporting;
 #[path = "SwiftInspector.rs"]
 mod Swift;
 #[path = "Verifier.rs"]
@@ -17,6 +19,7 @@ use Lexer::Lexer;
 use Options::Arguments;
 use Parser::Parser;
 use Preferences::Selection;
+use Reporting::RuleReporter;
 use Rules::Rules;
 use Swift::SwiftInspector;
 use Verification::Verifier;
@@ -41,7 +44,7 @@ fn execute(
     output: &mut dyn Write,
     diagnostics: &mut dyn Write,
 ) -> std::io::Result<u8> {
-    let (willFix, paths) = match Arguments::parse(arguments) {
+    let (willFix, paths, rule, isJSON) = match Arguments::parse(arguments) {
         Ok(Arguments::help) => {
             writeln!(output, "{}", Options::Usage)?;
             output.flush()?;
@@ -53,56 +56,40 @@ fn execute(
             return Ok(0);
         }
         Ok(Arguments::rules(path)) => return listRules(path, reader, output, diagnostics),
-        Ok(Arguments::check(paths)) => (false, paths),
-        Ok(Arguments::fix(paths)) => (true, paths),
+        Ok(Arguments::check(paths, rule, isJSON)) => (false, paths, rule, isJSON),
+        Ok(Arguments::fix(paths, rule)) => (true, paths, rule, false),
         Err(reason) => {
             writeln!(diagnostics, "sift: error: {reason}\n{}", Options::Usage)?;
             diagnostics.flush()?;
             return Ok(2);
         }
     };
+    let mut reporter = RuleReporter::new(rule, isJSON, output, diagnostics);
     let mut status = 0;
     for path in paths {
-        let inspector = SwiftInspector::new(Lexer, Parser, Rules);
-        let verifier = Verifier(EditPlanner::new(&inspector));
+        let inspector = SwiftInspector::new(Lexer, Parser, Rules, rule);
+        let verifier = Verifier(EditPlanner::new(&inspector), rule);
         let check = CheckJob::new(reader, &inspector);
         let fix = FixJob::new(reader, &verifier, writer);
         let result = if willFix {
-            fix.run(&path).map(|revised| {
-                Diagnostics::report(diagnostics, &path, &revised.source, &revised.findings)
-            })
+            fix.run(&path)
+                .map(|revised| reporter.report(&path, &revised.source, &revised.findings))
         } else {
             check.run(&path).map(|checked| {
-                Diagnostics::report(
-                    diagnostics,
-                    &path,
-                    checked.source(),
-                    &checked.analysis().findings,
-                )
+                reporter.report(&path, checked.source(), &checked.analysis().findings)
             })
         };
 
         let fileStatus = match result {
             Ok(report) => report?,
             Err(reason) => {
-                if let Some(position) = inspector.failurePosition() {
-                    writeln!(
-                        diagnostics,
-                        "{path}:{}:{}: error: {reason}",
-                        position.line, position.column
-                    )?;
-                } else {
-                    writeln!(diagnostics, "{path}: error: {reason}")?;
-                }
+                reporter.failure(&path, inspector.failurePosition(), &reason)?;
                 2
             }
         };
-        if fileStatus != 0 {
-            diagnostics.flush()?;
-        }
         status = status.max(fileStatus);
     }
-    Ok(status)
+    reporter.finish(status)
 }
 
 fn listRules(
