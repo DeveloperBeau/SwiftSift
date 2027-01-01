@@ -52,7 +52,12 @@ fn isSwiftOutput(name: &str, kind: &Entry) -> bool {
     matches!(kind, Entry::directory)
         && matches!(
             package,
-            "Examples/RuleLab" | "Examples/Airbnb" | "Examples/Infinum" | "Examples/Kodeco"
+            "Examples/RuleLab"
+                | "Examples/Airbnb"
+                | "Examples/Infinum"
+                | "Examples/Kodeco"
+                | "Examples/Linter"
+                | "Examples/Formatter"
         )
         && matches!(output, ".build" | ".swiftpm")
 }
@@ -310,7 +315,14 @@ mod tests {
 
     #[test]
     fn onlyRealSwiftPackageOutputDirectoriesAreSkipped() {
-        for package in ["RuleLab", "Airbnb", "Infinum", "Kodeco"] {
+        for package in [
+            "RuleLab",
+            "Airbnb",
+            "Infinum",
+            "Kodeco",
+            "Linter",
+            "Formatter",
+        ] {
             for leaf in [".build", ".swiftpm"] {
                 let output = format!("Examples/{package}/{leaf}");
                 assert!(isSwiftOutput(&output, &Entry::directory), "{output}");

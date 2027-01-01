@@ -11,3 +11,9 @@
 - Trap. Comparing two paths can exercise different include and exclude settings.
 - Evidence. The control file lives in Sources. The contrasting file lives in Violations.
 - Rule. Run each variant in a disposable copy at the same project-relative path.
+
+## Omitted settings
+
+- Trap. An omitted rule family can activate defaults in a combined check.
+- Evidence. The Linter and Formatter profiles each describe only one tool. Applying both families would introduce rules outside the translation.
+- Rule. Use an explicit empty rule list for the other family in a single-tool example.

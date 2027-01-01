@@ -1,0 +1,275 @@
+schema = 1
+
+[lint]
+rules = [
+    "accessibilityLabelForImage",
+    "accessibilityTraitForButton",
+    "arrayInit",
+    "asyncWithoutAwait",
+    "attributeNameSpacing",
+    "attributes",
+    "balancedXctestLifecycle",
+    "blanketDisableCommand",
+    "blockBasedKvo",
+    "classDelegateProtocol",
+    "closingBrace",
+    "closureBodyLength",
+    "closureEndIndentation",
+    "closureParameterPosition",
+    "closureSpacing",
+    "collectionAlignment",
+    "colon",
+    "comma",
+    "commaInheritance",
+    "commentSpacing",
+    "compilerProtocolInit",
+    "computedAccessorsOrder",
+    "containsOverFilterCount",
+    "containsOverFilterIsEmpty",
+    "containsOverFirstNotNil",
+    "containsOverRangeNilComparison",
+    "controlStatement",
+    "customRules",
+    "cyclomaticComplexity",
+    "deploymentTarget",
+    "directReturn",
+    "discardedNotificationCenterObserver",
+    "discouragedAssert",
+    "discouragedDirectInit",
+    "discouragedNoneName",
+    "discouragedObjectLiteral",
+    "discouragedOptionalBoolean",
+    "duplicateConditions",
+    "duplicateEnumCases",
+    "duplicateImports",
+    "duplicatedKeyInDictionaryLiteral",
+    "dynamicInline",
+    "emptyCollectionLiteral",
+    "emptyCount",
+    "emptyEnumArguments",
+    "emptyParameters",
+    "emptyParenthesesWithTrailingClosure",
+    "emptyString",
+    "emptyXctestMethod",
+    "enumCaseAssociatedValuesCount",
+    "expiringTodo",
+    "explicitInit",
+    "extensionAccessModifier",
+    "fallthrough",
+    "fatalErrorMessage",
+    "fileHeader",
+    "fileLength",
+    "fileName",
+    "fileNameNoSpace",
+    "finalTestCase",
+    "firstWhere",
+    "flatmapOverMapReduce",
+    "forWhere",
+    "forceCast",
+    "forceTry",
+    "functionBodyLength",
+    "functionNameWhitespace",
+    "functionParameterCount",
+    "genericTypeName",
+    "ibinspectableInExtension",
+    "identicalOperands",
+    "identifierName",
+    "implicitGetter",
+    "implicitOptionalInitialization",
+    "implicitReturn",
+    "implicitlyUnwrappedOptional",
+    "inclusiveLanguage",
+    "incompatibleConcurrencyAnnotation",
+    "invalidSwiftlintCommand",
+    "invisibleCharacter",
+    "isDisjoint",
+    "joinedDefaultParameter",
+    "largeTuple",
+    "lastWhere",
+    "leadingWhitespace",
+    "legacyCggeometryFunctions",
+    "legacyConstant",
+    "legacyConstructor",
+    "legacyHashing",
+    "legacyMultiple",
+    "legacyNsgeometryFunctions",
+    "legacyObjcType",
+    "legacyRandom",
+    "legacySwiftuiAspectRatio",
+    "legacyUigraphicsFunction",
+    "letVarWhitespace",
+    "lineLength",
+    "literalExpressionEndIndentation",
+    "localDocComment",
+    "lowerAclThanParent",
+    "mark",
+    "modifierOrder",
+    "multilineLiteralBrackets",
+    "multilineParameters",
+    "multipleClosuresWithTrailingClosure",
+    "nesting",
+    "nimbleOperator",
+    "noEmptyBlock",
+    "noFallthroughOnly",
+    "noSpaceInMethodCall",
+    "nonOptionalStringDataConversion",
+    "nonOverridableClassDeclaration",
+    "notificationCenterDetachment",
+    "nsNumberInitAsFunctionReference",
+    "nslocalizedstringKey",
+    "nslocalizedstringRequireBundle",
+    "nsobjectPreferIsequal",
+    "numberSeparator",
+    "objectLiteral",
+    "openingBrace",
+    "operatorUsageWhitespace",
+    "optionalDataStringConversion",
+    "optionalEnumCaseMatching",
+    "orphanedDocComment",
+    "overriddenSuperCall",
+    "overrideInExtension",
+    "patternMatchingKeywords",
+    "periodSpacing",
+    "preferAssetSymbols",
+    "preferConditionList",
+    "preferKeyPath",
+    "preferSelfInStaticReferences",
+    "preferSelfTypeOverTypeOfSelf",
+    "preferTypeChecking",
+    "preferZeroOverExplicitInit",
+    "privateAction",
+    "privateOutlet",
+    "privateOverFileprivate",
+    "privateSubject",
+    "privateSwiftuiState",
+    "privateUnitTest",
+    "prohibitedInterfaceBuilder",
+    "prohibitedSuperCall",
+    "protocolPropertyAccessorsOrder",
+    "quickDiscouragedCall",
+    "quickDiscouragedFocusedTest",
+    "quickDiscouragedPendingTest",
+    "rawValueForCamelCasedCodableEnum",
+    "reduceBoolean",
+    "reduceInto",
+    "redundantDiscardableLet",
+    "redundantFinal",
+    "redundantNilCoalescing",
+    "redundantObjcAttribute",
+    "redundantSelf",
+    "redundantSendable",
+    "redundantSetAccessControl",
+    "redundantStringEnumValue",
+    "redundantTypeAnnotation",
+    "redundantVoidReturn",
+    "requiredEnumCase",
+    "returnArrowWhitespace",
+    "returnValueFromVoidFunction",
+    "selfBinding",
+    "selfInPropertyInitialization",
+    "shorthandArgument",
+    "shorthandOperator",
+    "shorthandOptionalBinding",
+    "singleTestClass",
+    "sortedFirstLast",
+    "sortedImports",
+    "statementPosition",
+    "staticOperator",
+    "staticOverFinalClass",
+    "strongIboutlet",
+    "superfluousDisableCommand",
+    "superfluousElse",
+    "switchCaseAlignment",
+    "syntacticSugar",
+    "testCaseAccessibility",
+    "toggleBool",
+    "trailingComma",
+    "trailingNewline",
+    "trailingSemicolon",
+    "trailingWhitespace",
+    "typeBodyLength",
+    "typeName",
+    "unavailableCondition",
+    "unavailableFunction",
+    "unhandledThrowingTask",
+    "unneededBreakInSwitch",
+    "unneededEscaping",
+    "unneededOverride",
+    "unneededParenthesesInClosureArgument",
+    "unneededSynthesizedInitializer",
+    "unneededThrowsRethrows",
+    "unownedVariableCapture",
+    "untypedErrorInCatch",
+    "unusedClosureParameter",
+    "unusedControlFlowLabel",
+    "unusedEnumerated",
+    "unusedOptionalBinding",
+    "unusedParameter",
+    "unusedSetterValue",
+    "validIbinspectable",
+    "verticalParameterAlignment",
+    "verticalParameterAlignmentOnCall",
+    "verticalWhitespace",
+    "verticalWhitespaceClosingBraces",
+    "verticalWhitespaceOpeningBraces",
+    "voidFunctionInTernary",
+    "voidReturn",
+    "weakDelegate",
+    "xctSpecificMatcher",
+    "xctfailMessage",
+    "yodaCondition",
+]
+analyze = ["unusedDeclaration", "unusedImport"]
+included = ["Plugins", "Sources", "Tests", "Package.swift"]
+excluded = ["assets", "Tests/BuiltInRulesTests/Resources", "Tests/FileSystemAccessTests/Resources", "Tests/IntegrationTests/Resources"]
+
+[patterns.ruleId]
+included = "Sources/SwiftLintBuiltInRules/Rules/.+/\\w+\\.swift"
+name = "Rule ID"
+message = "Rule IDs must be all lowercase, snake case and not end with `rule`"
+regex = "^\\s+identifier:\\s*(\"\\w+_rule\"|\"\\S*[^a-z_]\\S*\")"
+severity = "error"
+
+[patterns.fatalError]
+name = "Fatal Error"
+excluded = "Tests/*"
+message = "Prefer `queuedFatalError` over `fatalError` to avoid leaking compiler host machine paths"
+regex = "\\bfatalError\\b"
+matchKinds = ["identifier"]
+severity = "error"
+
+[patterns.ruleTestFunction]
+included = "Tests/SwiftLintFrameworkTests/RulesTests.swift"
+name = "Rule Test Function"
+message = "Rule Test Function mustn't end with `rule`"
+regex = "func\\s*test\\w+(r|R)ule\\(\\)"
+severity = "error"
+
+[patterns.testableImport]
+included = "Tests/TestHelpers/.+\\.swift"
+name = "Testable Import"
+message = "Do not use @testable imports"
+regex = "^\\s*@testable\\s+import\\s+\\w+"
+severity = "error"
+
+[lint.settings]
+attributes = { "alwaysOnLineAbove" = ["@ConfigurationElement", "@OptionGroup", "@RuleConfigurationDescriptionBuilder"] }
+balancedXctestLifecycle = { "testParentClasses" = ["SwiftLintTestCase", "XCTestCase"] }
+closureBodyLength = { "warning" = 50, "error" = 100 }
+emptyXctestMethod = { "testParentClasses" = ["SwiftLintTestCase", "XCTestCase"] }
+fileName = { "excluded" = ["Exports.swift", "Macros.swift", "Reporters+Register.swift", "Rules+Register.swift", "Rules+Template.swift", "RuleConfigurationMacros.swift", "SwiftSyntax+SwiftLint.swift", "TestHelpers.swift", "Traits.swift"], "excludedPaths" = ["Tests/GeneratedTests/GeneratedTests_\\d\\d\\.swift", "Tests/FileSystemAccessTests/.+\\.swift"] }
+finalTestCase = { "testParentClasses" = ["SwiftLintTestCase", "XCTestCase"] }
+functionBodyLength = 60
+identifierName = { "excluded" = ["id"] }
+largeTuple = 3
+numberSeparator = { "minimumLength" = 5 }
+redundantSelf = { "keepInInitializers" = true, "onlyInClosures" = false }
+redundantTypeAnnotation = { "considerDefaultLiteralTypesRedundant" = true }
+singleTestClass = { "testParentClasses" = ["SwiftLintTestCase", "XCTestCase"] }
+trailingComma = { "mandatoryComma" = true }
+typeBodyLength = { "warning" = 400, "excludedTypes" = [] }
+unneededOverride = { "affectInitializers" = true }
+unusedImport = { "alwaysKeepImports" = ["SwiftSyntaxBuilder", "SwiftLintFramework"] }
+
+[format]
+rules = []

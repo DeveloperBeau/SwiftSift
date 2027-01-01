@@ -14,3 +14,9 @@ Compare the source pair under the same file name when auditing filters or indent
 
 The packages repeat the two small Swift targets and tests so each example builds on its own.
 The input and expected behavior stay the same across styles.
+
+## Shared project settings
+
+The Linter profile selects 216 lint rules and two analyzer rules. It scopes the sample to the Sources folder.
+The Formatter profile selects 114 formatter rules. It uses four spaces and preserves the clean sample on a repeat pass.
+Each profile disables the other family with an empty rule list.
