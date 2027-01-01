@@ -17,3 +17,27 @@
 - Trap. A deprecated spelling can produce a diagnostic under another name.
 - Evidence. The sortedImports case reports sortImports.
 - Rule. Keep the invocation key and reported identifier as separate fields.
+
+## Stable diagnostic locations
+
+- Trap. The same correction can produce different line numbers between processes.
+- Evidence. In 32 SwiftFormat runs, blankLinesAfterGuardStatements reported either line 2 or lines 1 and 3. With deterministic Swift hashing all 32 reported lines 1 and 3.
+- Rule. Set deterministic hashing only for the isolated SwiftFormat audit. Keep the original fixture and compare every diagnostic.
+
+## Incorrect success
+
+- Trap. An unavailable check and an error finding can share an exit code.
+- Evidence. SwiftLint returns 2 for a force cast. Sift returns 2 when it cannot check the source.
+- Rule. Record the Sift failure separately. Require the expected diagnostics and a successful execution of each step.
+
+## Temporary paths
+
+- Trap. The two tools can use different names for the temporary directory on macOS.
+- Evidence. SwiftLint resolved the directory link and SwiftFormat reported its shorter spelling.
+- Rule. Capture both paths before invoking a tool. Compare each file field against those exact byte sequences.
+
+## Exited processes
+
+- Trap. An unsuccessful signal can hide the original capture failure and skip cleanup.
+- Evidence. An overflow followed by a fast exit produced 143 permission errors and unreaped children in 300 calls on macOS.
+- Rule. Keep the capture failure. Attempt a bounded wait after every signal result.

@@ -2,7 +2,7 @@ import Catalog
 import Foundation
 import Testing
 
-private struct Samples {
+struct Samples {
     let lint = #"""
     {
         "family":"lint", "rule":"force_cast", "name":"forceCast", "filename":"Test.swift",

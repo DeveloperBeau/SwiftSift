@@ -9,9 +9,12 @@ package struct Request {
         self.catalog = catalog
     }
 
+    /// The maximum byte count of an individual source or output stream.
+    package static let candidateLimit = 1_048_576
+
     /// Read at most one extra byte to distinguish a full candidate from an oversized one.
     package static func readCandidate(read: (Int) throws -> Data?) throws -> Data {
-        let limit = 1_048_576
+        let limit = candidateLimit
         var bytes = Data()
         while let part = try read(min(8192, limit + 1 - bytes.count)), !part.isEmpty {
             guard part.count <= limit - bytes.count else { throw RuleCatalog.Failure.candidateTooLarge }

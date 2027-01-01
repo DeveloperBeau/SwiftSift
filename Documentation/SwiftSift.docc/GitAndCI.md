@@ -8,7 +8,7 @@ Choose the source revision explicitly before running the command.
 
 A commit uses the Git index. The file on disk may contain additional changes.
 The following example checks one tracked file after staging it.
-Run the commands from the project root.
+Save the example as a shell script and run it from the project root.
 
 ```sh
 set -eu

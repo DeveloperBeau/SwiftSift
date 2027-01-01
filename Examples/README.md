@@ -65,6 +65,28 @@ A verified inventory establishes coverage of the listed names. It does not estab
 
 See [third-party notices](NOTICES.md) for the example licenses.
 
+## Audit real commands
+
+Run these commands from the repository root with Swift 6 on macOS 13 or later.
+Sift runs independently. It currently returns a difference for the full catalog.
+
+```sh
+cargo build --release --locked --offline --bin sift
+swift build --package-path Examples/RuleLab -c release
+lab=Examples/RuleLab/.build/release/RuleLab
+"$lab" auditSift "$PWD/target/release/sift" > target/sift.json
+```
+
+The optional reference check requires SwiftLint 0.65.1, SwiftFormat 0.64.8 and the macOS SDK.
+It does not download anything. Use only trusted binaries.
+
+```sh
+"$lab" auditReferences "$(command -v swiftlint)" "$(command -v swiftformat)" "$(xcrun --sdk macosx --show-sdk-path)" > target/references.json
+```
+
+Append a single key such as `lint/force_cast` before the redirection to select one rule.
+Read the [audit guide](../Documentation/SwiftSift.docc/RuleLab.md) before interpreting results.
+
 ## Standalone projects
 
 Open a Package.swift in Xcode or run these commands from the repository root.
