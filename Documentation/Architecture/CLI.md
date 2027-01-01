@@ -26,6 +26,10 @@ Supply at least one explicit path to check or fix. The optional marker has to be
 | 1 | At least one remaining finding and no errors |
 | 2 | Invalid usage, a file or analysis error, failed publication or failed output |
 
+Each path gets its own SwiftInspector. Its first inspection records a scanner or parser error location for the input. The inspector keeps the location locally because both job interfaces return error text. A candidate failure cannot set it. Position uses the same byte counting for errors and warnings. File access and publication errors have no source position.
+
 ## Tests
 
 Behavior tests reject invalid encodings, control characters, bad commands and invalid paths before reading. Flow tests run the actual inspector, planner and jobs with memory-backed files. They check captured streams, statuses, original and revised bytes, repeated paths, failed writes and call order. Generated sources vary Unicode names, tabs, line endings and conditional regions. Closed and buffered streams verify that later files stay untouched after an output failure. Binary tests pass arguments through both file adapters to an in-memory directory. They interleave a check, a fix and repeat calls. They exercise malformed bytes, a late source change and cleanup after a failed rename.
+
+Tests interleave located errors, missing files, clean controls and warnings. They check split CRLF, invalid UTF-8 boundaries and the first rejected nesting level.

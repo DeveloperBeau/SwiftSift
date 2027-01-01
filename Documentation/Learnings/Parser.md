@@ -35,3 +35,9 @@
 - Trap. An iterative scanner can accept more nesting than the Swift compiler allows.
 - Evidence. Apple Swift 6.4.4 accepts a binding inside 255 nested conditions. It rejects that binding at depth 256 even when SwiftParser returns a tree without errors.
 - Rule. Reserve one level for a declaration. Decline a 256th open condition even if its body is empty.
+
+## Open directives
+
+- Trap. The end of a file can be far from the condition that is still open.
+- Evidence. With two open conditions the error belongs to the second opening. Closing that region moves the error back to the first.
+- Rule. Save the start of each directive beside its branch state. Report the last entry still on the stack.

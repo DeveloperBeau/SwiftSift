@@ -1,4 +1,6 @@
 //! Composition of source checks, verified edits and command diagnostics.
+#[path = "Position.rs"]
+mod Coordinates;
 mod Diagnostics;
 #[path = "Arguments.rs"]
 mod Options;
@@ -57,17 +59,12 @@ fn execute(
             return Ok(2);
         }
     };
-    let inspector = SwiftInspector {
-        lexer: Lexer,
-        parser: Parser,
-        rules: Rules,
-    };
-    let verifier = Verifier(EditPlanner::new(&inspector));
-    let check = CheckJob::new(reader, &inspector);
-    let fix = FixJob::new(reader, &verifier, writer);
     let mut status = 0;
-
     for path in paths {
+        let inspector = SwiftInspector::new(Lexer, Parser, Rules);
+        let verifier = Verifier(EditPlanner::new(&inspector));
+        let check = CheckJob::new(reader, &inspector);
+        let fix = FixJob::new(reader, &verifier, writer);
         let result = if willFix {
             fix.run(&path).map(|revised| {
                 Diagnostics::report(diagnostics, &path, &revised.source, &revised.findings)
@@ -86,7 +83,15 @@ fn execute(
         let fileStatus = match result {
             Ok(report) => report?,
             Err(reason) => {
-                writeln!(diagnostics, "{path}: error: {reason}")?;
+                if let Some(position) = inspector.failurePosition() {
+                    writeln!(
+                        diagnostics,
+                        "{path}:{}:{}: error: {reason}",
+                        position.line, position.column
+                    )?;
+                } else {
+                    writeln!(diagnostics, "{path}: error: {reason}")?;
+                }
                 2
             }
         };

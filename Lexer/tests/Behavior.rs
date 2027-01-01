@@ -500,3 +500,21 @@ fn aCommentImmediatelyAfterAnOperatorOwnsItsOpeningSlash() {
     error("*/x", "Unexpected comment terminator at byte 0");
     error("*/**", "Unterminated block comment at byte 1");
 }
+
+#[test]
+fn scannerPreservesEarlierBytesForTheFirstAmbiguousFragment() {
+    for (prefix, offset) in [("", 0), ("/*π*/", 6), ("//💡\r\n", 8)] {
+        for count in 0..=64 {
+            let base = format!("{}{}", prefix, " ".repeat(count));
+            let source = format!("{base}/*");
+            let error = Lexer.scan(&source).unwrap_err();
+            assert_eq!(error.offset, offset + count);
+            assert_eq!(
+                error.reason,
+                format!("Unterminated block comment at byte {}", offset + count)
+            );
+            assert_eq!(Lexer.tokens(&source).unwrap_err(), error.reason);
+            assert!(Lexer.scan(&format!("{base}/**/")).is_ok());
+        }
+    }
+}

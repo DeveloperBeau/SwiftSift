@@ -117,3 +117,15 @@ fn oneAssignmentOwnsTheRuleIDAndSpaceSpelling() {
     assert!(!value.isCanonical("\t= "));
     assert!(!value.isCanonical("="));
 }
+
+#[test]
+fn syntaxFailuresKeepTheByteIndexSeparateFromTheExplanation() {
+    for index in [0, 1, 10, 100, usize::MAX] {
+        let failure = Entities::SyntaxFailure::at("Problem at byte 77", index);
+        assert_eq!(failure.offset, index);
+        assert_eq!(
+            failure.reason,
+            format!("Problem at byte 77 at byte {index}")
+        );
+    }
+}

@@ -1,27 +1,27 @@
 use crate::Fragments::Fragment;
-use Entities::{AssignmentSeparator, Span, Statement, TokenKind};
+use Entities::{AssignmentSeparator, Span, Statement, SyntaxFailure, TokenKind};
 
 /// The declarations and branch order for a single input stream.
 #[derive(Default)]
 pub(super) struct Scope {
     statements: Vec<Statement>,
-    hasElse: Vec<bool>,
+    conditions: Vec<(usize, bool)>,
 }
 
 impl Scope {
     // Leave room for a declaration within Swift's 256 nested structures.
     const MaximumDepth: usize = 255;
 
-    pub(super) fn parse(&mut self, source: &str, line: &[Fragment<'_>]) -> Result<(), String> {
+    pub(super) fn parse(
+        &mut self,
+        source: &str,
+        line: &[Fragment<'_>],
+    ) -> Result<(), SyntaxFailure> {
         let Some(first) = line.first() else {
             return Ok(());
         };
-        let invalid = || {
-            format!(
-                "Unsupported or malformed statement at byte {}",
-                first.span.start()
-            )
-        };
+        let invalid =
+            || SyntaxFailure::at("Unsupported or malformed statement", first.span.start());
         if let Some(next) = line.get(1)
             && first.span.end() == next.span.start()
         {
@@ -43,47 +43,50 @@ impl Scope {
                 Statement::binding { separator }
             }
             (TokenKind::symbol, "#if", [flag]) if isFlag(flag) => {
-                if self.hasElse.len() >= Self::MaximumDepth {
-                    return Err(format!(
-                        "Conditional nesting limit at byte {}",
-                        first.span.start()
+                if self.conditions.len() >= Self::MaximumDepth {
+                    return Err(SyntaxFailure::at(
+                        "Conditional nesting limit",
+                        first.span.start(),
                     ));
                 }
-                if self.hasElse.is_empty() {
+                if self.conditions.is_empty() {
                     self.statements.push(Statement::boundary);
                 }
-                self.hasElse.push(false);
+                self.conditions.push((first.span.start(), false));
                 return Ok(());
             }
             (TokenKind::symbol, "#elseif", [flag])
-                if isFlag(flag) && self.hasElse.last() == Some(&false) =>
+                if isFlag(flag) && matches!(self.conditions.last(), Some((_, false))) =>
             {
                 return Ok(());
             }
             (TokenKind::symbol, "#else", []) => {
-                let seen = self
-                    .hasElse
+                let (_, seen) = self
+                    .conditions
                     .last_mut()
-                    .filter(|seen| !**seen)
+                    .filter(|entry| !entry.1)
                     .ok_or_else(invalid)?;
                 *seen = true;
                 return Ok(());
             }
             (TokenKind::symbol, "#endif", []) => {
-                self.hasElse.pop().ok_or_else(invalid)?;
+                self.conditions.pop().ok_or_else(invalid)?;
                 return Ok(());
             }
             _ => return Err(invalid()),
         };
-        if self.hasElse.is_empty() {
+        if self.conditions.is_empty() {
             self.statements.push(statement);
         }
         Ok(())
     }
 
-    pub(super) fn finish(self) -> Result<Vec<Statement>, String> {
-        if !self.hasElse.is_empty() {
-            return Err("Missing #endif".into());
+    pub(super) fn finish(self) -> Result<Vec<Statement>, SyntaxFailure> {
+        if let Some(&(offset, _)) = self.conditions.last() {
+            return Err(SyntaxFailure {
+                reason: "Missing #endif".into(),
+                offset,
+            });
         }
         Ok(self.statements)
     }

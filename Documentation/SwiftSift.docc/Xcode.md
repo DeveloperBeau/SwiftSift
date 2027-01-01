@@ -37,7 +37,9 @@ fi
 ```
 
 Do not suppress standard error. It carries the navigation information.
-A warning records a line and column. An unsupported token currently points Xcode to the file. Read the reported byte offset to find that token.
+Select a warning or syntax error in the Issue navigator to open the source location.
+An unsupported token points to its start. An unterminated string points to its opening delimiter.
+File access failures identify the file without a line or column.
 Use <doc:Diagnostics> to interpret the rule ID and UTF-8 position.
 
 ### Share a check across projects

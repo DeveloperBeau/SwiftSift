@@ -18,3 +18,5 @@ Entities/tests/Flow.rs checks exact token reconstruction and transfer from a fin
 An Inspection binds one token stream, statement list and analysis to the same input. A Revision holds the resulting bytes and their own diagnostic coordinates. The coordinate test checks these values against different revisions.
 
 TokenKind defines plain whitespace for parsing and edit verification. It includes space, horizontal tab, carriage return and line feed. A test checks all 256 byte values. The lexer also recognizes vertical tab, form feed and null as whitespace. They cannot pass the parser.
+
+SyntaxFailure carries the diagnostic reason and a zero-based byte offset in the inspected source. Its constructor adds the byte offset to the explanation. A caller can preserve a message that omits the offset by supplying both fields directly. The behavior tests include messages that already contain numbers.

@@ -17,3 +17,9 @@
 - Trap. A successful write can leave a message in a buffer that fails to flush.
 - Evidence. A stream accepted the full warning and failed on flush. The command continued to a later edit and returned status 1.
 - Rule. Flush before moving to the next file. Return status 2 on a failed write or flush.
+
+## Errors from other revisions
+
+- Trap. A coordinate from a verification pass can point to unrelated bytes in the original file.
+- Evidence. The inspector test accepts the input and rejects a changed candidate on its second line. The candidate has no published location. A missing file after a malformed file also has no location.
+- Rule. Use a new inspector for each path. Record error positions only during the first inspection.
