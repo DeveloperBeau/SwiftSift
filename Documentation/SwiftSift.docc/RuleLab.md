@@ -106,7 +106,12 @@ Each source and output stream has a one MiB limit.
 
 The tools array records versions and executable sizes in bytes.
 Compare matchingPairs with pairs. The two sources in each pair must both match.
-The failedSiftChecks count distinguishes failed native checks from lint errors.
+
+The failedSiftChecks count distinguishes failed Sift checks from reported lint errors.
+RuleLab accepts status 2 as a lint error only when the trigger expects that status.
+The audit requires the exact findings, matching input path, unchanged source and an empty error stream.
+A check returning 2 with a missing finding or an unexpected error message counts as a failure.
+
 The missedTriggers count records missing findings.
 The matchingCorrectionBytes count covers the first correction alone.
 A matching correction can still fail a second pass.

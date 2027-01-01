@@ -265,26 +265,91 @@ private struct Report: Decodable {
     }
 }
 
-@Test func aSiftFailureCannotPassAsAReferenceErrorEvenIfTheDiagnosticMatches() throws {
-    let d = DataSet()
+@Test func nativeErrorsNeedTheExpectedFindingUnchangedSourceAndQuietErrorStream() throws {
+    let data = DataSet()
     let input = "NSNumber() as! Int\n"
     let control = "NSNumber() as? Int\n"
     let fixed = observed(0, "", "", input)
     let clean = observed(0, "", "", control)
-    let host = Recorder([
-        d.sift, observed(2, d.warning, "", input), fixed, fixed,
-        observed(0, "[]", "", control), clean, clean
-    ])
-    let result = try Audit(catalog: Samples().catalog(), runner: host)
-        .run(["auditSift", absolute("candidate"), "lint/force_cast"])
-    let report = try JSONDecoder().decode(Report.self, from: result.1)
-    #expect(report.failedSiftChecks == 1)
-    #expect(report.matchingPairs == 0)
-    #expect(report.results.flatMap(\.differences) == ["failedCheck"])
-    let check = ["check", "--rule", "lint/forceCast", "--reporter", "json", "--"]
-    let fix = ["fix", "--rule", "lint/forceCast", "--"]
-    #expect(host.calls.dropFirst().map(\.arguments) == [check, fix, fix, check, fix, fix])
-    #expect(result.0 == 1)
+    let right = observed(2, data.warning, "", input)
+    let quiet = observed(0, "[]", "", control)
+    let warning = data.warning.replacingOccurrences(of: "Error", with: "Warning")
+    let foreign = data.warning.replacingOccurrences(of: "Test.swift", with: "Other.swift")
+    let catalog = try Samples().catalog()
+    let checks: [(Observation, [String])] = [
+        (observed(2, data.warning, "write failed\n", input), ["failedCheck", "checkErrors"]),
+        (observed(2, data.warning, "", control), ["checkWrote", "failedCheck"]),
+        (observed(2, "[]", "", input), ["failedCheck", "missing"]),
+        (observed(2, "", "", input), ["failedCheck", "diagnostics"]),
+        (observed(2, "{", "", input), ["failedCheck", "diagnostics"]),
+        (observed(2, foreign, "", input), ["failedCheck", "wrongFile"]),
+        (observed(2, warning, "", input), ["failedCheck", "diagnostics"]),
+        (observed(2, "", "Unsupported rule name.\n", input), ["failedCheck", "checkErrors", "diagnostics"]),
+        (observed(0, data.warning, "", input), ["checkStatus"]),
+        (observed(1, data.warning, "", input), ["checkStatus"]),
+        (observed(1, "", "", input), ["checkStatus", "diagnostics"])
+    ]
+    for (bad, issues) in checks {
+        for (check, expected) in [(right, []), (bad, issues), (right, [])] {
+            let host = Recorder([data.sift, check, fixed, fixed, quiet, clean, clean])
+            let result = try Audit(catalog: catalog, runner: host)
+                .run(["auditSift", absolute("candidate"), "lint/force_cast"])
+            let report = try JSONDecoder().decode(Report.self, from: result.1)
+            #expect(report.results.map(\.differences) == [expected, []])
+            #expect(report.failedSiftChecks == (expected.contains("failedCheck") ? 1 : 0))
+            #expect(report.matchingPairs == (expected.isEmpty ? 1 : 0))
+            #expect(report.differingSources == (expected.isEmpty ? 0 : 1))
+            #expect(report.missedTriggers == (expected.contains("missing") ? 1 : 0))
+            #expect(report.results.map(\.expectedStatus) == [2, 0])
+            #expect(result.0 == (expected.isEmpty ? 0 : 1))
+            let args = ["check", "--rule", "lint/forceCast", "--reporter", "json", "--"]
+            let fix = ["fix", "--rule", "lint/forceCast", "--"]
+            #expect(host.calls.dropFirst().map(\.arguments) == [args, fix, fix, args, fix, fix])
+            #expect(host.results.isEmpty)
+        }
+    }
+}
+
+@Test func statusTwoOnControlsOrWarningsRemainsAFailureEvenWithExactOutput() throws {
+    let samples = Samples()
+    let data = DataSet()
+    let source = samples.lint.replacingOccurrences(of: #""Error""#, with: #""Warning""#)
+        .replacingOccurrences(of: #""status":2"#, with: #""status":0"#)
+    let catalog = try RuleCatalog(cases: Data("[\(source)]".utf8), inventory: samples.lintInventory)
+    let item = try #require(catalog.fixtures.first)
+    let warning = data.warning.replacingOccurrences(of: "Error", with: "Warning")
+    for control in [true, false, true] {
+        let input = control ? "NSNumber() as? Int\n" : "NSNumber() as! Int\n"
+        let output = control ? "[]" : warning
+        let same = observed(0, "", "", input)
+        for (isSift, status, expected) in [
+            (true, Int32(2), [AuditResult.Difference.failedCheck, .checkStatus]),
+            (false, 2, [.checkStatus]), (true, 0, []), (true, 2, [.failedCheck, .checkStatus])
+        ] {
+            let row = try AuditResult(item: item, control: control, isSift: isSift,
+                                      check: observed(status, output, "", input), fix: same, repeated: same)
+            #expect(row.differences == expected)
+        }
+    }
+}
+
+@Test func generatedIncompleteErrorRecordsNeverCountAsCompletedNativeChecks() throws {
+    let sample = DataSet()
+    let catalog = try Samples().catalog()
+    let item = try #require(catalog.fixtures.first { $0.rule == "force_cast" })
+    let input = "NSNumber() as! Int\n"
+    let fixed = observed(0, "", "", input)
+    for count in 0...sample.warning.utf8.count {
+        let output = String(decoding: sample.warning.utf8.prefix(count), as: UTF8.self)
+        let check = observed(2, output, "", input)
+        let complete = count == sample.warning.utf8.count
+        for isSift in [true, false] {
+            let result = try AuditResult(item: item, control: false, isSift: isSift,
+                                         check: check, fix: fixed, repeated: fixed)
+            let failed: [AuditResult.Difference] = isSift ? [.failedCheck, .diagnostics] : [.diagnostics]
+            #expect(result.differences == (complete ? [] : failed))
+        }
+    }
 }
 
 @Test func incompleteIdentitiesAndUnstablePairsCannotLookSuccessful() throws {
@@ -341,8 +406,7 @@ private struct Report: Decodable {
                 let fix = observed(0, "", "", modified)
                 let row = try AuditResult(item: item, control: control, isSift: isSift,
                                           check: check, fix: fix, repeated: fix)
-                var expected: [AuditResult.Difference] = isSift && blocked ? [.untestedSettings] : []
-                if isSift && !control && family == "lint" { expected.append(.failedCheck) }
+                let expected: [AuditResult.Difference] = isSift && blocked ? [.untestedSettings] : []
                 #expect(row.differences == expected)
             }
         }
@@ -427,5 +491,82 @@ private struct Report: Decodable {
         #expect(report.differingSources == (matches ? 0 : 1))
         #expect(report.matchingPairs == (matches ? 1 : 0))
         #expect(result.0 == (matches ? 0 : 1))
+    }
+}
+
+@Test func aControlOfAnErrorRuleCannotInheritTheTriggerStatus() throws {
+    let data = DataSet()
+    let input = "NSNumber() as! Int\n"
+    let control = "NSNumber() as? Int\n"
+    let unchanged = observed(0, "", "", input)
+    let clean = observed(0, "", "", control)
+    for status in [Int32(0), 2, 0] {
+        let host = Recorder([data.sift, observed(2, data.warning, "", input), unchanged, unchanged,
+                             observed(status, "[]", "", control), clean, clean])
+        let result = try Audit(catalog: Samples().catalog(), runner: host)
+            .run(["auditSift", absolute("candidate"), "lint/force_cast"])
+        let report = try JSONDecoder().decode(Report.self, from: result.1)
+        let expected = status == 0 ? [] : ["failedCheck", "checkStatus"]
+        #expect(report.results.map(\.differences) == [[], expected])
+        #expect(report.failedSiftChecks == (status == 0 ? 0 : 1))
+        #expect(report.matchingPairs == (status == 0 ? 1 : 0))
+        #expect(result.0 == (status == 0 ? 0 : 1))
+    }
+}
+
+@Test func aCompletedErrorCheckCannotHideAFailedFixOrRepeat() throws {
+    let data = DataSet()
+    let input = "NSNumber() as! Int\n"
+    let control = "NSNumber() as? Int\n"
+    let check = observed(2, data.warning, "", input)
+    let unchanged = observed(0, "", "", input)
+    let failure = observed(2, "", "failed to read\n", input)
+    let clean = observed(0, "", "", control)
+    let cases: [(Observation, Observation, [String])] = [
+        (unchanged, unchanged, []),
+        (failure, unchanged, ["fixStatus", "fixOutput"]),
+        (unchanged, failure, ["repeatStatus", "repeatOutput"]),
+        (unchanged, unchanged, [])
+    ]
+    for (fix, repeated, differences) in cases {
+        let host = Recorder([data.sift, check, fix, repeated, observed(0, "[]", "", control), clean, clean])
+        let result = try Audit(catalog: Samples().catalog(), runner: host)
+            .run(["auditSift", absolute("candidate"), "lint/force_cast"])
+        let report = try JSONDecoder().decode(Report.self, from: result.1)
+        #expect(report.results.map(\.differences) == [differences, []])
+        #expect(report.failedSiftChecks == 0)
+        #expect(report.matchingPairs == (differences.isEmpty ? 1 : 0))
+        #expect(result.0 == (differences.isEmpty ? 0 : 1))
+        #expect(host.calls.count == 7)
+        #expect(host.results.isEmpty)
+    }
+}
+
+@Test func aNativeErrorRequiresEveryExpectedFindingInOrder() throws {
+    let data = DataSet()
+    let catalog = try Samples().catalog()
+    let base = try #require(catalog.fixtures.first { $0.rule == "force_cast" })
+    let first = try #require(base.diagnostics.first)
+    var second = first
+    second["line"] = .integer(2)
+    let input = "NSNumber() as! Int\nNSNumber() as! Int\n"
+    let item = Fixture(family: base.family, rule: base.rule, name: base.name, filename: base.filename,
+                       input: input, control: base.control, fixed: nil, analyzer: false, alias: false,
+                       correctable: false, enabled: true, sourceKit: false, diagnostics: [first, second],
+                       options: [:], status: 2)
+    let row = String(data.warning.dropFirst().dropLast())
+    let next = row.replacingOccurrences(of: #""line":1"#, with: #""line":2"#)
+    let fixed = observed(0, "", "", input)
+    let failed: [AuditResult.Difference] = [.failedCheck, .diagnostics]
+    let cases: [([String], [AuditResult.Difference])] = [
+        ([row, next], []), ([row], failed), ([next, row], failed),
+        ([row, row], failed), ([row, next, next], failed), ([row, next], [])
+    ]
+    for (rows, expected) in cases {
+        let output = "[" + rows.joined(separator: ",") + "]"
+        let check = observed(2, output, "", input)
+        let result = try AuditResult(item: item, control: false, isSift: true, check: check,
+                                     fix: fixed, repeated: fixed)
+        #expect(result.differences == expected)
     }
 }
