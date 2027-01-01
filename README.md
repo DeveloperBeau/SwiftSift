@@ -1,67 +1,63 @@
 # SwiftSift
 
-SwiftSift checks and fixes a small subset of Swift in explicit UTF-8 files.
-The `sift` command runs locally. It needs no separate Swift linter or formatter.
-This early version has two rules. It does not provide full Swift syntax coverage or read configuration files.
+Check Swift code and fix assignment spacing with a single Rust executable.
+Sift runs locally without a separate linter or formatter.
 
-## Run locally
+**Current scope**
 
-Build with a current stable Rust toolchain on macOS. Use a disposable copy of a file when trying `fix`.
-Save this example as `Example.swift` in the current directory.
+The CLI supports simple bindings and repeated plain imports.
+It rejects unsupported syntax. It does not yet read the example configurations.
+See the [rule register](Documentation/Architecture/Rules.md) and [parser boundaries](Documentation/Architecture/Parser.md).
 
-```swift
-import Foundation
-import Foundation
-let count=1
-```
+[Installation](Documentation/Installation.md) · [Swift-DocC guide](Documentation/SwiftSift.docc/SwiftSift.md) · [Example projects](Examples/README.md)
 
-Run these commands from the repository root.
+## Try it
+
+From the repository root on macOS with stable Rust installed, run the following commands one at a time.
 
 ```sh
-cargo build --locked --offline --release --bin sift
-./target/release/sift --help
-./target/release/sift check Example.swift
-./target/release/sift fix Example.swift
+cargo build --release --locked --offline --bin sift
+printf 'let limit=1\n' > target/Example.swift
+./target/release/sift check -- target/Example.swift
+./target/release/sift fix -- target/Example.swift
+./target/release/sift check -- target/Example.swift
 ```
 
-`check` reports the repeated import and spacing without writing.
-`fix` changes the last line to `let count = 1`. It leaves both imports in place and still reports the duplicate.
-A second `fix` skips the write. Remove the repeated import to get a clean check.
+The first check reports a warning and returns 1.
+The fix changes the binding to `let limit = 1`. The final check returns 0.
+A second fix skips the write. Sift reports repeated imports and leaves them in place.
 
-## Scope and safety
+## Choose when to run
 
-- Supply one or more file paths. Use `sift check -- -Example.swift` for a leading dash.
-- The [rule register](Documentation/Architecture/Rules.md) covers simple assignments and repeated plain imports in unconditional code.
-- The [parser](Documentation/Architecture/Parser.md) accepts a limited set of top-level declarations. An unsupported file produces an error and receives no edits. Conditional bodies are checked for supported syntax and left unchanged.
-- Use trusted local directories. Avoid concurrent editors. Read the [file replacement limits](Documentation/Architecture/LocalFiles.md) before editing files with extended metadata or access control lists.
-- Each file is independent. One file can change even when another fails.
+| Where | How |
+| --- | --- |
+| [Terminal](Documentation/SwiftSift.docc/CheckAndFix.md) | Use `sift check -- File.swift` or `sift fix -- File.swift`. Supply multiple paths in one call. |
+| [SwiftPM](Documentation/SwiftSift.docc/SwiftPackages.md) | Check selected sources before `swift build` or `swift test`. |
+| [Xcode](Documentation/SwiftSift.docc/Xcode.md) | Add an opt-in Run Script phase before or after compilation. Use a shared aggregate target for a workspace. |
+| [Git and CI](Documentation/SwiftSift.docc/GitAndCI.md) | Check staged files, outgoing revisions or a clean checkout. Sift installs no hooks. |
+| [RuleLab](Documentation/SwiftSift.docc/RuleLab.md) | Inspect triggering sources, clean controls, diagnostics and expected edits for 425 reference entries. |
+| [Style examples](Examples/README.md) | Open Swift packages for Airbnb, Kodeco, Infinum and the two tools' own styles. |
 
-[Command details](Documentation/Architecture/CLI.md) cover options, diagnostics and file order.
-Exit status 0 means clean, 1 means findings remain and 2 means at least one error.
-Findings and errors go to standard error.
+Warnings and errors go to standard error.
+[Status 0](Documentation/SwiftSift.docc/Diagnostics.md) means clean, 1 means findings remain and 2 means a check failed.
+Each file is independent. Review the [file replacement limits](Documentation/Architecture/LocalFiles.md) before running fixes.
 
-## License
+## Open the documentation
 
-SwiftSift is available under the [MIT license](LICENSE).
+```sh
+mkdir -p target
+xcrun docc convert Documentation/SwiftSift.docc --output-dir target/SwiftSift.doccarchive --warnings-as-errors
+open target/SwiftSift.doccarchive
+```
+
+The [installation guide](Documentation/Installation.md) covers prerequisites and local setup.
+The DocC archive opens in Xcode without a documentation plugin.
 
 ## Contributing
 
-Read [the project standards](standards.md) first.
-The [architecture index](Documentation/Architecture/README.md) describes each Rust module, including the source contracts and development tools.
-The [learnings index](Documentation/Learnings/README.md) records known pitfalls.
+Read [the standards](standards.md), [architecture](Documentation/Architecture/README.md) and [learnings](Documentation/Learnings/README.md).
+Run the gates in the standards before committing.
 
-To check the repository, run the following commands from its root with Rust and Cargo installed.
+## License
 
-```sh
-cd Tools/Policy
-cargo run --offline --locked
-```
-
-The checker reports the first violation and exits with status 1.
-It prints `Policy passed` on success.
-Run the full verification sequence in the standards before committing.
-
-## Examples
-
-[RuleLab](Examples/README.md) contains triggering Swift inputs and clean controls for 425 pinned rule entries.
-Run the offline checks with `swift test --package-path Examples/RuleLab` and `swift run --package-path Examples/RuleLab RuleLab verify`.
+[MIT](LICENSE). See the [example notices](Examples/NOTICES.md) for attribution.

@@ -56,6 +56,8 @@ For the Swift example, run `swift test --package-path Examples/RuleLab` and `swi
 
 Run `swift test --package-path Examples/NAME` for each package in the [profile register](Examples/README.md). Replace NAME with the package folder.
 
+Build the user guide with `xcrun docc convert Documentation/SwiftSift.docc --output-dir target/SwiftSift.doccarchive --warnings-as-errors --analyze` on macOS. Keep the archive under target.
+
 Build every target and run the full suite before each commit and after each merge. Every module owns tests. Coverage is a floor. Test every feature, seam and full flow with success, failure, misuse and bounded fuzz cases. Test false positives and false negatives. Cross each boundary with independent hand-written expected values at the receiving end. Interleave positive and negative cases. Exercise races, teardown, exactly-once behavior and memory bounds where relevant. Name tests for their proof. Bound waits and name stalled operations. Diagnose flakes without retries or skips.
 
 Before mutation, require two independent owner-designated reviewers to inspect the same production code, tests and expected mutation table. Both must find no faults and declare it shippable. Fix findings and repeat both reviews after any change. Missing approval blocks mutation.
