@@ -1,5 +1,24 @@
 # Style examples
 
+## Native examples
+
+The [configuration examples](../../Examples/Configuration/README.md) use the same schema as the standalone projects.
+The complete file lists every registered name. A comment keeps a disabled name outside the parsed array.
+The short profiles select a small set of lint and formatting rules.
+They demonstrate the distinction between indentation, tab width, lint thresholds and wrapping.
+
+The [profile reader](Preferences.md) resolves each list and reports unknown names.
+The [command](CLI.md) applies the supplied levels to the selected lint check.
+Listing a style rule does not execute it.
+
+The Preferences tests embed the three files at compile time.
+They compare both the full example and the built-in lists with the captured RuleLab inventory.
+They verify that every commented name can be enabled.
+They check the values in each settings table and damage names under both LF and CRLF.
+The command tests use file doubles to check exact output, status and source preservation.
+
+## Standalone packages
+
 The [profile register](../../Examples/README.md) links each standalone package to the published settings used for its translation.
 Each package has its own SwiftPM manifest, native configuration example and tests.
 It depends only on Swift and its testing library.

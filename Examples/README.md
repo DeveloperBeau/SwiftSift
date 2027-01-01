@@ -1,5 +1,12 @@
 # Swift examples
 
+## Configuration files
+
+Start with [two spaces](Configuration/Minimal.toml) or [tabs](Configuration/Tabs.toml).
+Both examples pair warning and error levels with line limits.
+The [full selection](Configuration/Defaults.toml) lists every name with the defaults enabled.
+See the [configuration guide](Configuration/README.md) for commands and current support.
+
 ## RuleLab
 
 Open [Package.swift](RuleLab/Package.swift) in Xcode or use Swift 6 from this folder.

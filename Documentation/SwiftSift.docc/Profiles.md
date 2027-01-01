@@ -1,8 +1,59 @@
-# Read translated settings
+# Choose a configuration
 
-Compare team styles without adding a runtime dependency on a reference tool.
+Start with a native profile, change lint levels or compare translated team styles.
 
 ## Overview
+
+### Start with one file
+
+Use the files in `Examples/Configuration` from the repository root.
+The command accepts any file name. It reads only the path you pass.
+
+| File | Selections | Style |
+| --- | --- | --- |
+| `Defaults.toml` | All 425 names with the built-in choices enabled | Four spaces. Lint thresholds of 120 and 200. No wrapping limit. |
+| `Minimal.toml` | Four lint rules and two formatting rules | Two spaces per level. Tab width of four. Wrap at 120. |
+| `Tabs.toml` | Three lint rules and two formatting rules | One tab per level. Tab width of four. Wrap at 120. |
+
+The two short profiles apply a warning to a forced cast and an error to a missing final newline.
+They also describe a line length warning above 120 and an error above 160.
+The style values are examples. The current command lists these rules but cannot check indentation, enforce line limits or reflow code.
+
+```sh
+cp -n Examples/Configuration/Minimal.toml .swiftsift.toml
+./target/release/sift rules --config .swiftsift.toml
+printf 'let count = value as! Int' > target/Profile.swift
+./target/release/sift check --config .swiftsift.toml --rule lint/forceCast -- target/Profile.swift
+./target/release/sift check --config .swiftsift.toml --rule lint/trailingNewline -- target/Profile.swift
+```
+
+Run each command separately. The first check returns 0. The second returns 2.
+The copy preserves an existing file. To try an example unchanged, pass its original path instead.
+
+### Change indentation and line limits
+
+The two settings tables describe different decisions.
+The lint table holds reporting thresholds. The formatter table holds the wrapping target.
+
+```toml
+schema = 1
+
+[lint.settings]
+lineLength = { warning = 120, error = 160 }
+
+[format.settings]
+indent = "tab"
+tabWidth = 4
+maxWidth = 120
+```
+
+Use an integer such as `indent = 2` for spaces. A tab remains a single character.
+The tab width describes the distance between tab stops. It does not set the number of tabs or change Xcode preferences.
+Use `maxWidth = "none"` to express no wrapping limit. Changing the wrapping target leaves both lint thresholds alone.
+
+To follow new defaults, omit the rule lists. To freeze the selection, start with `Defaults.toml`.
+Remove the comment mark before one quoted entry to enable it in its family.
+Keep each name in its original list. Repeating a name in the same list fails validation.
 
 ### Choose a project
 

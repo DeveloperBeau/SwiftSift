@@ -3,6 +3,8 @@
 mod CompactKeywords;
 #[path = "Support/ConfiguredRules.rs"]
 mod ConfiguredRules;
+#[path = "Support/ProfileExamples.rs"]
+mod ProfileExamples;
 #[path = "Support/RuleReports.rs"]
 mod RuleReports;
 #[path = "Support/Closed.rs"]

@@ -1,5 +1,11 @@
 # Style examples
 
+## Copying a selection
+
+- Trap. A list of active names can match the defaults while a commented option is misspelled.
+- Evidence. The defaults select 213 names. Enabling the commented entries adds 212 more. A damaged entry fails only when it is read.
+- Rule. Test the file as shipped and with all optional names enabled. Verify the levels separately with a source that triggers both checks.
+
 ## Shared inputs
 
 - Trap. A source can satisfy the lint settings while failing the format settings.
