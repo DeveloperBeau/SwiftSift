@@ -71,3 +71,9 @@
 - Trap. A different spelling of a profile path can reach a source command.
 - Evidence. The executable test gives two names the same file identity. It also makes the profile an alias after staging a replacement.
 - Rule. Reject a repeated path during parsing. Require identity checks at the file boundary for all other spellings.
+
+## Ordered workspace changes
+
+- Trap. A second spelling of a file can read stale input while an earlier change is pending.
+- Evidence. The workspace test submits two names for one identity. The second read must see the first change. A separate test closes the error stream after one replacement.
+- Rule. Finish before reading a possible alias. Publish and report in input order. Abandon later changes on a reporting failure.

@@ -121,6 +121,27 @@ Quote paths containing spaces. The command processes the first occurrence of eac
 Choose one spelling for a file shared across targets.
 The command does not expand directories or resolve two spellings to the same file.
 
+### Fix a workspace
+
+Pass the source files from all targets in one invocation.
+
+```sh
+sift fix -- "App/Sources/Flags.swift" "Shared Files/Values.swift" Tests/Inputs.swift
+```
+
+On macOS, Sift can prepare independent replacements together.
+A group holds up to 256 changed files on one device.
+Sift uses smaller groups or individual writes when file handles are scarce.
+It uses a 4 MiB budget for the paths and the original and revised text.
+One file larger than that budget runs alone.
+This limit does not include the working memory needed to check a file.
+
+Sift publishes changes one file at a time in argument order.
+If synchronization fails for a whole group, none of its pending changes reach the original files.
+An error in one file can still leave successful changes to other files.
+Check the exit status and review the diff before committing.
+Read-only checks do not create temporary files.
+
 ### Protect source files
 
 The command reads UTF-8 and checks the complete file before proposing edits.

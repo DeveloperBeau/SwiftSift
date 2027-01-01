@@ -15,6 +15,27 @@ LocalFiles implements SourceReading and SourceWriting from [Domain](Domain.md). 
 3. Write the replacement, restore Unix access bits and synchronize the new file. Check ownership, mode, link count, identity and bytes. Recheck the locked original and both directory entries.
 4. Publish with one rename. On error, remove only a temporary entry whose identity still matches the handle. Report cleanup failures as well as the first error. Dropping the handles releases locks.
 
+## Workspace writes
+
+FileWriter.forWorkspace enables grouping when the file adapter supports synchronous writes on one device.
+FileWriter.new always uses the ordinary path. SystemFiles enables groups only on macOS.
+
+The adapter estimates the available file pairs once per multi-file fix.
+It opens the current directory and duplicates its handle until it has one pair per input path or reaches the limit of 256 pairs.
+It drops all probe handles before staging any source.
+If fewer than two pairs fit or the directory cannot be opened, the command uses ordinary writes.
+
+1. Retain verified changes without findings. Count the bytes of each path, original and revision. End the group at the available pair count, 256 files or 4 MiB. A larger file runs alone. Finish before reading a possible alias or a path on another device.
+2. Prepare disjoint ranges of files with at most six workers including the caller. Up to four files use the caller alone. A failed thread start leaves its slots empty. After joining the workers, the caller fills only the missing slots.
+3. Compare the locked source metadata with the entry captured when the change was queued. Check the temporary entry and its device before writing. Each slot uses a separate set of temporary names.
+4. On macOS the adapter requests synchronous file integrity writes with O_SYNC. After setting permissions it checks and repeats the first byte at offset zero. This requests completion with the final mode. An empty replacement uses a direct sync instead.
+5. Request a full flush through the last successfully prepared handle on that device. Wait for success before any rename. A failed flush prevents all prepared replacements in that group. A failed preparation retains its own error.
+6. Verify the staged and original files and publish in input order. A failed replacement leaves other files eligible. Stop if reporting fails. Discard only owned temporary files. On abandonment the writer tries cleanup even though the stream cannot report a second error.
+
+A group holds at most 512 locked file handles. The estimate reserves no handles. A concurrent process-wide change in descriptor use can still prevent opening a file.
+The byte budget covers retained text and paths. It excludes allocation overhead, the current analysis and verification buffers.
+Publication is atomic per file only. A successful replacement remains visible if another one fails.
+
 ## A protected path
 
 A caller can require the source and one protected path to refer to distinct regular files.
@@ -37,3 +58,7 @@ A successful rename replaces the file identity. The writer preserves the owner, 
 ## Tests
 
 Behavior tests cover read failure, invalid UTF-8, changing metadata, access bits, name collisions and cleanup. Flow tests interleave stale writes, compare the complete sequence of file operations and check Unicode and line endings. Writer tests count live handles, check every ordinary Unix mode and stop at each failed publication step. In-memory cursors check bounded reads and rewind behavior. Separate tests cover platform flags and handle identity.
+
+Worker tests inject failed starts and check counts, ordering and exactly one preparation per slot.
+The command tests run the grouped writer with an in-memory file adapter.
+They verify device boundaries, changed entries, data and mode checks, cleanup, locks and ordered publication.

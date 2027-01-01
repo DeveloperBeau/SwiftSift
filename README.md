@@ -68,7 +68,9 @@ With no rule option, warnings and errors go to standard error.
 With `--rule`, a lint warning returns 0 and a format difference returns 1.
 A lint error returns 2. By default, forced casts and forced tries are errors.
 JSON goes to standard output. Check standard error for configuration warnings and failed files.
-Each file is independent. Review the [file replacement limits](Documentation/Architecture/LocalFiles.md) before running fixes.
+Pass workspace files in one call. On macOS, Sift can prepare several fixes together and publishes each file in argument order.
+A failed shared flush prevents publication of that group. Earlier replacements remain in place.
+Review the [file replacement limits](Documentation/Architecture/LocalFiles.md) before running fixes.
 
 ## Open the documentation
 

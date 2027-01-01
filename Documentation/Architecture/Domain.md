@@ -1,6 +1,6 @@
 # Domain
 
-Domain defines four source contracts and two ways to inspect a captured file. It depends only on [Entities](Entities.md). It has no file system implementation.
+Domain defines source contracts and two ways to inspect a captured file. It depends only on [Entities](Entities.md). It has no file system implementation.
 
 1. CheckedSource reads one explicit path through SourceReading. It passes the exact source to Checking. An error at either step stops the operation.
 2. It validates every finding and edit against the captured UTF-8 buffer. A range check cannot detect a different revision with the same boundaries. The checker must use the supplied bytes.
@@ -21,3 +21,17 @@ SourceReading and SourceWriting each offer an operation that excludes one protec
 An adapter must verify separate files or return an error. The default methods fail without calling the ordinary methods.
 The original read and replace operations remain independent.
 Flow tests alternate protected requests and plain reads and writes through both interfaces.
+
+## Deferred publication
+
+RevisedSource exposes its path, original bytes, revision and exact change decision.
+SourceWriting can supply a ReplacementGrouping for the requested file count and one optional protected path.
+Writers that do not support grouping return no group. Callers use the ordinary write operation in that case.
+
+1. Ask whether the group must finish before reading a path. This allows the writer to detect aliases.
+2. Verify the proposed change. Finish earlier writes if the change would exceed the byte budget.
+3. Stage changed sources without remaining findings. Keep reports and errors in input order.
+4. Finish the group. The failure callback returns false if it cannot report an error. The writer must then abandon later replacements.
+
+Flow tests compare both byte sequences and the path. They check empty output, accents and a byte order mark.
+The command tests exercise both the default and grouped writers.

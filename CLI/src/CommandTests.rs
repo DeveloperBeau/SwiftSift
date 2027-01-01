@@ -1,5 +1,5 @@
 //! The executable uses both real file adapters over one in-memory directory.
-use LocalFiles::{FileAccessing, FileMetadata};
+use LocalFiles::{FileAccessing, FileMetadata, FileWriter};
 use std::cell::{Cell, RefCell};
 use std::ffi::OsString;
 use std::path::Path;
@@ -56,7 +56,13 @@ impl Directory {
             command.into(),
             Source.into(),
         ];
-        let status = super::run(arguments, self, &mut output, &mut diagnostics);
+        let status = super::runWithWriter(
+            arguments,
+            self,
+            &FileWriter::new(self),
+            &mut output,
+            &mut diagnostics,
+        );
         (
             status,
             String::from_utf8(output).unwrap(),
@@ -256,7 +262,8 @@ fn selectedCommandsReachTheGuardedWriterOnceAndPreserveTheMark() {
             let mut err = vec![];
             let args =
                 ["sift", mode, "--rule", "lint/trailingNewline", "--", Source].map(OsString::from);
-            let code = super::run(args, &files, &mut out, &mut err);
+            let code =
+                super::runWithWriter(args, &files, &FileWriter::new(&files), &mut out, &mut err);
             (
                 code,
                 String::from_utf8(out).unwrap(),
@@ -317,7 +324,10 @@ fn trailingJSONUsesSeparateCRAndLFLinesWithoutMovingTheWrite() {
             Source,
         ]
         .map(OsString::from);
-        assert_eq!(super::run(args, &files, &mut out, &mut err), 0);
+        assert_eq!(
+            super::runWithWriter(args, &files, &FileWriter::new(&files), &mut out, &mut err),
+            0
+        );
         assert_eq!(String::from_utf8(out).unwrap(), expected);
         assert!(err.is_empty());
         assert!(files.stage.borrow().is_none());
@@ -340,7 +350,10 @@ fn trailingJSONUsesSeparateCRAndLFLinesWithoutMovingTheWrite() {
             Source,
         ]
         .map(OsString::from);
-        assert_eq!(super::run(args, &files, &mut out, &mut err), 0);
+        assert_eq!(
+            super::runWithWriter(args, &files, &FileWriter::new(&files), &mut out, &mut err),
+            0
+        );
         assert!(out.is_empty() && err.is_empty());
         check("[]\n");
         assert_eq!(
@@ -362,7 +375,8 @@ fn nativeProfileCrossesBothAdaptersWithoutBecomingAReplacement() {
                 "sift", mode, "--rule", rule, "--config", Profile, "--", input,
             ]
             .map(OsString::from);
-            let code = super::run(args, &files, &mut out, &mut err);
+            let code =
+                super::runWithWriter(args, &files, &FileWriter::new(&files), &mut out, &mut err);
             (
                 code,
                 String::from_utf8(out).unwrap(),
@@ -456,7 +470,10 @@ fn anUnreadableProfileCannotStartASourceRead() {
             .map(OsString::from);
             let mut out = Vec::new();
             let mut err = Vec::new();
-            assert_eq!(super::run(args, &files, &mut out, &mut err), 2);
+            assert_eq!(
+                super::runWithWriter(args, &files, &FileWriter::new(&files), &mut out, &mut err),
+                2
+            );
             assert!(out.is_empty());
             assert_eq!(err, message.as_bytes());
             assert_eq!(files.profiles.get(), opened);

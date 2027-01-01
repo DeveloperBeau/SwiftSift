@@ -88,7 +88,7 @@ The executable tests check one guarded replacement, source drift, failed publica
 1. Parse the whole argument list. A usage error stops before any file operations.
 2. Process paths in order. [Check](Check.md) receives a reader and the Swift inspector. The inspector runs [Lexer](Lexer.md), [Parser](Parser.md) and [Rules](Rules.md) on one source. [Fix](Fix.md) receives the reader, a verifier backed by [EditSafety](EditSafety.md) and the writer. [LocalFiles](LocalFiles.md) controls publication.
 3. Print findings and errors to standard error. Warnings carry a path, line, column, message and rule ID. Lines and UTF-8 byte columns start at one. CR, LF and CRLF each end one line. Tabs count as one byte. A byte order mark counts as three. The reporter advances through ordered findings once per file.
-4. Preserve the highest status. Continue with independent files after a file error. Flush each file report before processing another path. Stop on a write or flush error from the output stream. A later error cannot roll back earlier writes.
+4. Preserve the highest status. Continue with independent files after a file error. Flush each file report before continuing. Stop on a write or flush error from the output stream. A later error cannot roll back earlier writes.
 
 | Exit status | Meaning |
 | --- | --- |
@@ -98,6 +98,22 @@ The executable tests check one guarded replacement, source drift, failed publica
 
 Each path gets its own SwiftInspector. Its first inspection records a scanner or parser error location for the input. The inspector keeps the location locally because both job interfaces return error text. A candidate failure cannot set it. Position uses the same byte counting for errors and warnings. File access and publication errors have no source position.
 
+## Workspace fixes
+
+The executable requests grouped writes from [LocalFiles](LocalFiles.md).
+Only a fix with more than one distinct path and an editable rule or the default checks can start a group.
+A writer can decline. The command then publishes each verified result immediately.
+
+The command checks files in argument order. It queues changed revisions with no remaining findings.
+A device change, possible alias, full group or invalid entry ends the group before the next read.
+A verified revision that would exceed the remaining byte budget starts a new group.
+An unchanged revision needs no write.
+
+Finish pending changes before reporting a file error or publishing a revision with findings.
+Stop publication if a report fails. A later file may already have a temporary file.
+The writer discards all remaining stages and releases their locks.
+A read-only fix never starts a group.
+
 ## Tests
 
 Behavior tests reject invalid encodings, control characters, bad commands and invalid paths before reading. Flow tests run the actual inspector, planner and jobs with memory-backed files. They check captured streams, statuses, original and revised bytes, repeated paths, failed writes and call order. Generated sources vary Unicode names, tabs, line endings and conditional regions. Closed and buffered streams verify that later files stay untouched after an output failure. Binary tests pass arguments through both file adapters to an in-memory directory. They interleave a check, a fix and repeat calls. They exercise malformed bytes, a late source change and cleanup after a failed rename.
@@ -106,3 +122,7 @@ Tests interleave located errors, missing files, clean controls and warnings. The
 
 The boundary flow test composes the lexer, library boundary checks and verifier with an in-memory inspector.
 It checks original and revised bytes, repeat calls and scan failures. This test exercises the library separately from argument parsing.
+
+Workspace tests vary file counts and byte limits independently.
+They exercise aliases, protected profiles, locks, changing bytes, failed synchronization and closed streams.
+They check the ordered reports, final bytes, flush counts and handles left open.

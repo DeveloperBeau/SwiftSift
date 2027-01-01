@@ -1,6 +1,9 @@
 use crate::FileMetadata;
 use std::path::Path;
 
+// One original and one replacement handle remain open for each pending file.
+pub(crate) const FileLimit: usize = 256;
+
 /// A boundary for local file handles and directory entries.
 pub trait FileAccessing {
     /// A live file descriptor that releases any lock when dropped.
@@ -21,6 +24,16 @@ pub trait FileAccessing {
     fn write(&self, file: &mut Self::Handle, source: &str) -> Result<(), String>;
     /// Restores the target's Unix access bits.
     fn setMode(&self, file: &Self::Handle, mode: u32) -> Result<(), String>;
+    /// The number of file pairs available for synchronous staging and one shared device flush.
+    fn groupCapacity(&self, fileCount: usize) -> usize {
+        let _ = fileCount;
+        0
+    }
+    /// Completes file data and metadata writes before another handle flushes this device.
+    fn synchronizeForGroup(&self, file: &Self::Handle, source: &str) -> Result<(), String> {
+        let _ = source;
+        self.synchronize(file)
+    }
     /// Flushes file data and metadata before publication.
     fn synchronize(&self, file: &Self::Handle) -> Result<(), String>;
     /// Replaces a target using one same-directory rename.

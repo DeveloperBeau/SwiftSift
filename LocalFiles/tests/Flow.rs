@@ -2,7 +2,7 @@
 mod Support;
 
 use Domain::{SourceReading, SourceWriting};
-use LocalFiles::{FileReader, FileWriter};
+use LocalFiles::{FileAccessing, FileReader, FileWriter};
 use Support::{Disk, Fault};
 
 #[test]
@@ -477,5 +477,29 @@ fn distinctAccessPreservesTheExactRevisionAndNeverAssumesAProfileName() {
             assert_eq!(disk.attempts.get(), 0);
             assert_eq!(disk.live.get(), 0);
         }
+    }
+}
+
+#[test]
+fn aDefaultAdapterDeclinesGroupsAndSynchronizesEachFileItself() {
+    for (fault, expected) in [
+        (Fault::none, Ok(())),
+        (Fault::sync, Err("Sync failed".into())),
+    ] {
+        let mut disk = Disk::new(b"old");
+        disk.fault = fault;
+        assert_eq!(disk.groupCapacity(32), 0);
+        let mut file = disk
+            .create(std::path::Path::new("Temporary"))
+            .unwrap()
+            .unwrap();
+        disk.write(&mut file, "new").unwrap();
+        assert_eq!(disk.synchronizeForGroup(&file, "new"), expected);
+        assert_eq!(
+            *disk.events.borrow(),
+            ["create Temporary", "write new", "synchronize"]
+        );
+        drop(file);
+        assert_eq!(disk.live.get(), 0);
     }
 }
