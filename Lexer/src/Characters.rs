@@ -25,7 +25,7 @@ fn isCombining(value: char) -> bool {
 }
 
 pub(super) fn isContinuation(value: char) -> bool {
-    isHead(value) || value.is_ascii_digit() || isCombining(value)
+    isHead(value) || value == '$' || value.is_ascii_digit() || isCombining(value)
 }
 
 pub(super) fn isOperator(value: char) -> bool {

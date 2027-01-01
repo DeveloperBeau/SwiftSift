@@ -17,7 +17,7 @@ Parser recognizes a limited set of top-level Swift statements. Its only dependen
 | `#else` | At most once per open region | Start the final branch |
 | `#endif` | One per open region | Close the innermost region |
 
-A name cannot be an unescaped reserved word. Flags also exclude the wildcard and `await`. Assignment accepts spaces and horizontal tabs on both sides or no gap on either side. Reject comments inside this range. Reject controls in quoted text. Type annotations, generics, other expressions, key paths, regex literals, multiline strings and attributes are outside this grammar. The parser does not resolve types or imports.
+A name cannot contain a dollar sign or be an unescaped reserved word. A number in a binding must still be a decimal integer even when the scanner groups a different number into one literal. Flags also exclude the wildcard and `await`. Assignment accepts spaces and horizontal tabs on both sides or no gap on either side. Reject comments inside this range. Reject controls in quoted text. Type annotations, generics, other expressions, key paths, regex literals, multiline strings and attributes are outside this grammar. The parser does not resolve types or imports.
 
 The parser uses one bounded line buffer and one stack entry per open region. It never recurses. Behavior tests exercise ranges, trivia, declarations and branch order. Flow tests verify exact Unicode byte offsets, whole-file failure, invalid token classifications, broken ranges, the 255-region limit, rejection of 4096 nested regions and all pairs of horizontal gap lengths through twelve.
 
