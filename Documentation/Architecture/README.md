@@ -12,3 +12,4 @@
 - [CLI](CLI.md) is current. It covers the sift command, statuses and diagnostics.
 - [Policy](Policy.md) is current. It covers Rust checks, documentation links and registers.
 - [RustSyntax](RustSyntax.md) is current. It covers the local Rust syntax visitor.
+- [RuleLab](RuleLab.md) is current. It covers the Swift fixture catalog and comparator.

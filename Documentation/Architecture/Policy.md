@@ -37,3 +37,7 @@ The checker rejects mixed forms of URL, HTML, HTTP, JSON, SDK, API, CLI, UUID an
 ## Tests
 
 Tools/Policy/tests/Policy.rs passes in-memory file sets through the same audit and exit mapping as the binary. The suite checks every ring pair, path and alias failures, source spelling, literal boundaries and deterministic generated inputs. An in-memory directory reader tests traversal, exclusions, link rejection and read failures through to the exit status. Tools/Policy/tests/Documentation.rs checks both indexes, the acronym list, private tokens, read order and generated paths. The production file reader runs only in the separate repository check. The scan joins all scoped workers before returning.
+
+## Swift package output
+
+The scan skips real .build and .swiftpm directories directly under Examples/RuleLab. Symbolic links at these paths are rejected. Nested folders with the same names stay in scope.
