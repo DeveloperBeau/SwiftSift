@@ -3,7 +3,7 @@ use Entities::{Finding, Span};
 
 #[derive(Debug, Eq, PartialEq)]
 pub(super) struct CapturedSource {
-    path: String,
+    pub(super) path: String,
     pub(super) source: String,
 }
 
@@ -16,12 +16,16 @@ impl CapturedSource {
         })
     }
 
+    pub(super) fn differsFrom(&self, replacement: &str) -> bool {
+        self.source != replacement
+    }
+
     pub(super) fn writeChanges(
         self,
         writer: &dyn SourceWriting,
         replacement: &str,
     ) -> Result<bool, String> {
-        if self.source == replacement {
+        if !self.differsFrom(replacement) {
             return Ok(false);
         }
         writer.replace(&self.path, &self.source, replacement)?;

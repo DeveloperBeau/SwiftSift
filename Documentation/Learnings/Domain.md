@@ -23,3 +23,9 @@
 - Trap. An adapter can support reading a path without knowing whether it names another file.
 - Evidence. In the domain test a plain reader knows only the supplied name. It has no way to identify another spelling of that name.
 - Rule. A request for file separation must fail until that adapter can establish both identities.
+
+## A deferred write
+
+- Trap. Saving only the output loses the input that the writer must guard.
+- Evidence. A verified replacement can be empty while the original still contains a byte order mark and accented text.
+- Rule. Keep both byte sequences and the exact path together until publication.

@@ -22,6 +22,26 @@ impl RevisedSource {
         Ok(Self { original, revision })
     }
 
+    /// The path supplied when this revision was verified.
+    pub fn path(&self) -> &str {
+        &self.original.path
+    }
+
+    /// The exact bytes read before verification.
+    pub fn original(&self) -> &str {
+        &self.original.source
+    }
+
+    /// The verified text and its remaining diagnostics.
+    pub fn revision(&self) -> &Revision {
+        &self.revision
+    }
+
+    /// Whether publication would change the captured source.
+    pub fn hasChanges(&self) -> bool {
+        self.original.differsFrom(&self.revision.source)
+    }
+
     /// Publishes changed bytes once and returns the report only on success.
     pub fn writeChanges(self, writer: &dyn SourceWriting) -> Result<Revision, String> {
         self.original.writeChanges(writer, &self.revision.source)?;

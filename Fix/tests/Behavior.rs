@@ -85,3 +85,33 @@ fn failuresEndAtTheirOwnStageAndReturnNoStaleReport() {
         assert_eq!(*case.events.borrow(), sequence[..count]);
     }
 }
+
+#[test]
+fn preparationValidatesTheRevisionWithoutCallingTheWriter() {
+    for (fault, reason, events) in [
+        ("none", "", 2),
+        ("read", "Read error", 1),
+        ("range", "Invalid source range", 2),
+        ("revision", "Unstable", 2),
+        ("write", "", 2),
+    ] {
+        let file = Case {
+            failure: fault,
+            events: RefCell::new(vec![]),
+        };
+        let result = FixJob::new(&file, &file, &file).prepare("B.swift");
+        if reason.is_empty() {
+            let prepared = result.unwrap();
+            assert_eq!(prepared.path(), "B.swift");
+            assert_eq!(prepared.original(), "abc");
+            assert_eq!(prepared.revision().source, "é");
+            assert_eq!(prepared.revision().findings[0].message, "Accent");
+        } else {
+            assert_eq!(result.unwrap_err(), reason);
+        }
+        assert_eq!(
+            *file.events.borrow(),
+            ["read B.swift", "revise abc"][..events]
+        );
+    }
+}

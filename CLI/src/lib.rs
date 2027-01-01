@@ -16,7 +16,7 @@ mod Swift;
 mod Verification;
 
 use Check::CheckJob;
-use Domain::{SourceReading, SourceWriting};
+use Domain::{ReplacementGrouping, SourceReading, SourceWriting};
 use EditSafety::EditPlanner;
 use Fix::FixJob;
 use Lexer::Lexer;
@@ -94,14 +94,26 @@ fn execute(
     let mut reporter = RuleReporter::new(rule, isJSON, isError, output, diagnostics);
     let sources = Protected::ProfileSources::new(reader, writer, configuration.as_deref());
     let mut status = 0;
+    let isReadOnly = matches!(rule, Some(SelectedRule::diagnostic(_)));
+    let mut group = if willFix && !isReadOnly && paths.len() > 1 {
+        writer.startGroup(paths.len(), configuration.as_deref())
+    } else {
+        None
+    };
     for path in paths {
+        if group
+            .as_ref()
+            .is_some_and(|writes| writes.requiresFlushBefore(&path))
+        {
+            finishPending(&mut group, &mut reporter, &mut status)?;
+        }
         let inspector = SwiftInspector::new(Lexer, Parser, Rules, rule);
         let check = CheckJob::new(&sources, &inspector);
         let result = if !willFix {
             check.run(&path).map(|checked| {
                 reporter.report(&path, checked.source(), &checked.analysis().findings)
             })
-        } else if matches!(rule, Some(SelectedRule::diagnostic(_))) {
+        } else if isReadOnly {
             // A lint-only fix validates the original revision and never requests a writer.
             check.run(&path).map(|_| Ok(0))
         } else {
@@ -110,21 +122,68 @@ fn execute(
                 _ => None,
             };
             let verifier = Verifier(EditPlanner::new(&inspector), boundary);
-            FixJob::new(&sources, &verifier, &sources)
-                .run(&path)
-                .map(|revised| reporter.report(&path, &revised.source, &revised.findings))
+            let job = FixJob::new(&sources, &verifier, &sources);
+            match job.prepare(&path) {
+                Ok(source) => {
+                    if let Some(writes) = group.as_mut()
+                        && source.revision().findings.is_empty()
+                    {
+                        if !source.hasChanges() {
+                            continue;
+                        }
+                        if writes.requiresFlushFor(&source) {
+                            finishGroup(writes.as_mut(), &mut reporter, &mut status)?;
+                        }
+                        match writes.stage(source) {
+                            Ok(()) => continue,
+                            Err(reason) => Err(reason),
+                        }
+                    } else {
+                        finishPending(&mut group, &mut reporter, &mut status)?;
+                        source.writeChanges(&sources).map(|revised| {
+                            reporter.report(&path, &revised.source, &revised.findings)
+                        })
+                    }
+                }
+                Err(reason) => Err(reason),
+            }
         };
 
         let fileStatus = match result {
             Ok(report) => report?,
             Err(reason) => {
+                finishPending(&mut group, &mut reporter, &mut status)?;
                 reporter.failure(&path, inspector.failurePosition(), &reason)?;
                 2
             }
         };
         status = status.max(fileStatus);
     }
+    finishPending(&mut group, &mut reporter, &mut status)?;
     reporter.finish(status)
+}
+
+fn finishPending(
+    group: &mut Option<Box<dyn ReplacementGrouping + '_>>,
+    reporter: &mut RuleReporter<'_>,
+    status: &mut u8,
+) -> std::io::Result<()> {
+    let Some(group) = group else { return Ok(()) };
+    finishGroup(group.as_mut(), reporter, status)
+}
+
+fn finishGroup(
+    group: &mut dyn ReplacementGrouping,
+    reporter: &mut RuleReporter<'_>,
+    status: &mut u8,
+) -> std::io::Result<()> {
+    let mut result = Ok(());
+    group.finish(&mut |path, reason| {
+        *status = 2;
+        result = reporter.failure(path, None, reason);
+        result.is_ok()
+    });
+    result
 }
 
 fn listRules(

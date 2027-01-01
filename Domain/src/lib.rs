@@ -5,6 +5,8 @@ mod Capture;
 mod CheckedSources;
 #[path = "Checking.rs"]
 mod Checks;
+#[path = "ReplacementGrouping.rs"]
+mod Groups;
 #[path = "SourceReading.rs"]
 mod Readers;
 #[path = "RevisedSource.rs"]
@@ -16,6 +18,7 @@ mod Writers;
 
 pub use crate::CheckedSources::CheckedSource;
 pub use crate::Checks::Checking;
+pub use crate::Groups::ReplacementGrouping;
 pub use crate::Readers::SourceReading;
 pub use crate::RevisedSources::RevisedSource;
 pub use crate::Revisions::Revising;

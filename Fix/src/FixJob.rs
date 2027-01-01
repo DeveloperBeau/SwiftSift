@@ -22,9 +22,13 @@ impl<'a> FixJob<'a> {
         }
     }
 
+    /// Verifies one revision for immediate or grouped publication.
+    pub fn prepare(&self, path: &str) -> Result<RevisedSource, String> {
+        RevisedSource::read(path, self.reader, self.reviser)
+    }
+
     /// Corrects one file and returns the verified text and remaining findings.
     pub fn run(&self, path: &str) -> Result<Revision, String> {
-        let revised = RevisedSource::read(path, self.reader, self.reviser)?;
-        revised.writeChanges(self.writer)
+        self.prepare(path)?.writeChanges(self.writer)
     }
 }

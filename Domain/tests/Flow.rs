@@ -174,3 +174,40 @@ fn unsupportedFileSeparationNeverFallsBackToAnOrdinaryReadOrWrite() {
         file.events.borrow_mut().clear();
     }
 }
+
+#[test]
+fn preparedRevisionsKeepThePathAndBothByteSequencesUntilPublication() {
+    struct Output<'a>(&'a str);
+    impl Domain::Revising for Output<'_> {
+        fn revision(&self, _: &str) -> Result<Entities::Revision, String> {
+            Ok(Entities::Revision {
+                source: self.0.into(),
+                findings: vec![],
+            })
+        }
+    }
+    let file = File {
+        events: RefCell::new(Vec::new()),
+        failure: None,
+    };
+    for count in [0, 1, 2, 32, 128, 0] {
+        let path = format!("Folder {count}/Résumé.swift");
+        for (contents, changed) in [
+            ("\u{feff}let café=1\r\n", false),
+            ("\u{feff}let café=2\r\n", true),
+            ("", true),
+            ("\u{feff}let café=1\r\n", false),
+        ] {
+            let source = Domain::RevisedSource::read(&path, &file, &Output(contents)).unwrap();
+            assert_eq!(source.path(), path);
+            assert_eq!(source.original(), "\u{feff}let café=1\r\n");
+            assert_eq!(source.revision().source, contents);
+            assert!(source.revision().findings.is_empty());
+            assert_eq!(source.hasChanges(), changed);
+            assert!(file.startGroup(count, None).is_none());
+            assert!(file.startGroup(count, Some("Profile")).is_none());
+            assert_eq!(*file.events.borrow(), [format!("read {path}")]);
+            file.events.borrow_mut().clear();
+        }
+    }
+}
