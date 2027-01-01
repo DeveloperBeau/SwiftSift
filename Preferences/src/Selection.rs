@@ -1,13 +1,15 @@
 use crate::Document::{Reader, Table, Value};
 use crate::Registry::{Analysis, Format, Lint};
-use std::collections::BTreeSet;
+use crate::SeveritySetting;
+use std::collections::{BTreeMap, BTreeSet};
 
 type Names = BTreeSet<&'static str>;
 
-/// The selected native rule names and the owners of shared default decisions.
+/// The selected rules, simple severity settings and owners of shared decisions.
 #[derive(Debug, Eq, PartialEq)]
 pub struct Selection {
     lint: Names,
+    severities: BTreeMap<&'static str, SeveritySetting>,
     analyze: Names,
     format: Names,
     preferences: Vec<(&'static str, &'static str)>,
@@ -28,6 +30,7 @@ impl Selection {
         let format = field(&tables, "format", "rules");
         let mut result = Self {
             lint: select(lint, "lint", Lint)?,
+            severities: BTreeMap::new(),
             analyze: select(field(&tables, "lint", "analyze"), "analyze", Analysis)?,
             format: select(format, "format", Format)?,
             preferences: Vec::new(),
@@ -47,7 +50,22 @@ impl Selection {
                 result.preferences.push(pair);
             }
         }
+        if let Some(Value::group(settings)) = tables.get("lint.settings") {
+            for &(key, _) in Lint {
+                if let Some(value) = settings.get(key) {
+                    result.severities.insert(key, SeveritySetting::read(value));
+                }
+            }
+        }
         Ok(result)
+    }
+
+    /// Reads a severity-only lint setting by exact key, regardless of rule or path selection.
+    pub fn severity(&self, name: &str) -> SeveritySetting {
+        self.severities
+            .get(name)
+            .copied()
+            .unwrap_or(SeveritySetting::inherited)
     }
 
     /// Lists the selected lint rules in byte order.
@@ -75,7 +93,7 @@ fn lintStyle(tables: &Table, check: &str) -> Result<bool, String> {
     let Some(value) = field(tables, "lint.settings", check) else {
         return Ok(false);
     };
-    if matches!(value, Value::text(text) if matches!(text.as_str(), "warning" | "error")) {
+    if SeveritySetting::isStyleLevel(value) {
         return Ok(false);
     }
     let Value::group(options) = value else {
@@ -83,9 +101,7 @@ fn lintStyle(tables: &Table, check: &str) -> Result<bool, String> {
     };
     let mut styled = false;
     for (name, value) in options {
-        if name == "severity"
-            && matches!(value, Value::text(text) if matches!(text.as_str(), "warning" | "error"))
-        {
+        if name == "severity" && SeveritySetting::isStyleLevel(value) {
             continue;
         }
         if matches!(value, Value::flag(_))

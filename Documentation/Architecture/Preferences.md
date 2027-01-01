@@ -41,6 +41,22 @@ The four lint options and allman are booleans.
 The formatter accepts always, never, collections-only or multi-element-lists for trailingCommas.
 Both lint rules accept warning or error, alone or as a severity field.
 
+## Simple lint severities
+
+Selection keeps simple severity results only for registered lint keys. It drops the raw settings after resolution.
+Look up a rule by its exact native key, without the family prefix.
+Use this lookup only for rules with a single severity setting. A lookup does not require a selected rule or a matching path.
+
+| Setting | Result |
+| --- | --- |
+| Absent or unregistered key | inherited |
+| A string equal to warning or error, ignoring ASCII case | warning or error |
+| An inline table | Read the exact severity field. Ignore other fields. |
+| Missing field in a supplied table, another type or an unknown level | invalid |
+
+Lookup does not trim leading or trailing space. It does not change the selected names or the command output.
+The two shared style decisions still require lowercase severity strings during resolution.
+
 ## Input limits
 
 | Input | Accepted form |
@@ -66,3 +82,6 @@ Behavior tests interleave complete profiles, bad options and unknown names.
 They cover the preference matrix, generated escapes, byte substitutions and size boundaries.
 Inline tables and arrays share a depth limit. Tests check error lines with LF and CRLF.
 The CLI tests check the file boundary, output order, errors and flushing.
+Tests reject formatter-only and analyzer keys as sources of lint severity.
+They vary every ASCII case of warning and error for simple lint checks. They insert a scalar at every boundary of an inline level. They check both forms with spaces on either side.
+They check padded keys in both the document and the lookup.

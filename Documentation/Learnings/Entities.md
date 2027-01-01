@@ -59,3 +59,9 @@
 - Trap. The same slash can be an operator or part of an unambiguous delimiter.
 - Evidence. A slash after an opening hash would make a marker inside a pattern look like a possible directive.
 - Rule. Keep the four delimiter ranges distinct from symbol tokens. Check operator slashes separately.
+
+## Selection and reports
+
+- Trap. A setting key cannot always be reconstructed from the report.
+- Evidence. A forced try uses forceTry in a profile and force_try in a diagnostic. The family prefix is present only in a selection.
+- Rule. Resolve the qualified name on the rule itself. Keep the diagnostic name separate.

@@ -10,13 +10,22 @@ pub enum DiagnosticRule {
 }
 
 impl DiagnosticRule {
+    /// Every rule in this family that can run on its own.
+    pub const All: [Self; 3] = [Self::forceCast, Self::forceTry, Self::fallthrough];
+
     /// Resolves a family-qualified selection with exact native spelling.
     pub fn named(name: &str) -> Option<Self> {
-        match name {
-            "lint/forceCast" => Some(Self::forceCast),
-            "lint/forceTry" => Some(Self::forceTry),
-            "lint/fallthrough" => Some(Self::fallthrough),
-            _ => None,
+        Self::All
+            .into_iter()
+            .find(|rule| rule.qualifiedName() == name)
+    }
+
+    /// The family and native key used for an explicit selection.
+    pub fn qualifiedName(self) -> &'static str {
+        match self {
+            Self::forceCast => "lint/forceCast",
+            Self::forceTry => "lint/forceTry",
+            Self::fallthrough => "lint/fallthrough",
         }
     }
 
@@ -50,6 +59,7 @@ mod Tests {
 
     #[test]
     fn reportsRetainTheirOwnNamesAndDefaultSeverities() {
+        assert_eq!(DiagnosticRule::All, [forceCast, forceTry, fallthrough]);
         for (name, value, id, label, error) in [
             (
                 "lint/forceCast",
@@ -67,12 +77,23 @@ mod Tests {
                 false,
             ),
         ] {
+            assert_eq!(value.qualifiedName(), name);
+            for cut in 0..name.len() {
+                let mut shortened = name.to_owned();
+                shortened.remove(cut);
+                for fragment in [&name[..cut], &name[cut + 1..], &shortened] {
+                    assert_eq!(DiagnosticRule::named(fragment), None, "{fragment:?}");
+                    assert_eq!(DiagnosticRule::named(name), Some(value));
+                }
+            }
             for index in 0..=name.len() {
-                let mut damaged = name.to_owned();
-                damaged.insert(index, 'π');
-                assert_eq!(DiagnosticRule::named(name), Some(value));
-                assert_eq!(DiagnosticRule::named(&damaged), None);
-                assert_eq!(DiagnosticRule::named(name), Some(value));
+                for inserted in ['π', ' ', '\t', '\0', '/', '\u{2003}', 'Z'] {
+                    let mut damaged = name.to_owned();
+                    damaged.insert(index, inserted);
+                    assert_eq!(DiagnosticRule::named(name), Some(value));
+                    assert_eq!(DiagnosticRule::named(&damaged), None);
+                    assert_eq!(DiagnosticRule::named(name), Some(value));
+                }
             }
             assert_eq!(
                 DiagnosticRule::named(&name.replace("lint/", "format/")),
