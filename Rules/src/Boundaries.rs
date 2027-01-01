@@ -36,15 +36,7 @@ impl Rules {
                     return Err("Unsupported rule directive in a comment".into());
                 }
                 // An opening slash can hide a real comment inside an apparent quoted string.
-                if token.kind == TokenKind::symbol
-                    && text.match_indices('/').any(|(offset, _)| {
-                        let next = token.span.start() + offset + 1;
-                        source
-                            .as_bytes()
-                            .get(next)
-                            .is_some_and(|byte| !TokenKind::isPlainWhitespace(*byte))
-                    })
-                {
+                if token.mayStartRegex(source) {
                     return Err("Ambiguous rule directive after a slash".into());
                 }
             }

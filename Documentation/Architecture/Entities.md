@@ -3,7 +3,7 @@
 Entities is a Rust library with no dependencies. It contains the source values that checks exchange. It performs no file access.
 
 1. Create a Span with two UTF-8 byte offsets into one source buffer. The end is exclusive. Invalid or reversed boundaries return None. Empty spans represent insertion points.
-2. A Token pairs a span with a TokenKind. The roles are word, whitespace, comment, literal, symbol and unknown. Read the spelling through the span. Preserve every byte, including unclassified text.
+2. A Token pairs a span with a TokenKind. The roles are word, whitespace, comment, literal, stringDelimiter, stringSegment, stringLayout, symbol and unknown. Read the spelling through the span. Preserve every byte, including unclassified text.
 3. A Finding carries the rule ID, message and original span. An Edit carries the rule ID, original span and replacement text. An empty replacement deletes the selected bytes.
 4. An Analysis holds ordered findings and proposed edits for one revision. A proposal carries no guarantee of safety.
 
@@ -30,3 +30,9 @@ The [rule register](Rules.md) lists the names. The name tests insert characters 
 Token.validate requires consecutive nonempty spans over the entire source.
 It checks plain whitespace for each token with that role.
 The tests cover gaps, overlaps, empty runs, incomplete coverage and every ASCII byte.
+
+A string delimiter keeps quote marks, raw hash runs and interpolation escapes distinct.
+A segment carries content. Layout covers framing line breaks, stripped indentation and line continuations.
+All three roles keep their exact source bytes.
+Token.mayStartRegex checks each slash in an operator for a following byte other than plain whitespace.
+Its tests cover multiple slashes, multibyte prefixes, mismatched buffers and all token roles.

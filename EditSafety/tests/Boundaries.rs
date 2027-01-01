@@ -432,3 +432,31 @@ fn changedTokenOwnershipCannotHideBehindValidLineEndings() {
         script.assertComplete();
     }
 }
+
+#[test]
+fn normalizationKeepsContentAndLayoutDistinctAndNeverChangesADelimiter() {
+    for kind in [stringSegment, stringLayout, stringDelimiter, word, symbol] {
+        for next in [stringSegment, stringLayout, stringDelimiter, word, symbol] {
+            for (ending, finish) in [("\r", 2), ("\r\n", 3)] {
+                let source = format!("x{ending}y");
+                let mut before =
+                    inspected(&source, &[(kind, 0, finish), (word, finish, finish + 1)]);
+                propose(&mut before, &source, "linebreaks", 1, 1, finish, "\n");
+                let result = "x\ny";
+                let after = inspected(result, &[(next, 0, 2), (word, 2, 3)]);
+                let script = Script::new(vec![(&source, Ok(before)), (result, Ok(after))]);
+                let revision = EditPlanner::new(&script).boundaryRevision(&source, linebreaks);
+                let expected = if kind == next && matches!(kind, stringSegment | stringLayout) {
+                    Ok(Revision {
+                        source: "x\ny".into(),
+                        findings: vec![],
+                    })
+                } else {
+                    Err("Changed significant tokens".into())
+                };
+                assert_eq!(revision, expected, "{kind:?} {next:?}");
+                script.assertComplete();
+            }
+        }
+    }
+}

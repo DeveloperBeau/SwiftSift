@@ -9,6 +9,12 @@ pub enum TokenKind {
     comment,
     /// A literal value.
     literal,
+    /// A quote, raw delimiter or the opening escape of a string interpolation.
+    stringDelimiter,
+    /// Text and ordinary escape sequences within one string.
+    stringSegment,
+    /// Indentation, framing line breaks or a continuation escape in a multiline string.
+    stringLayout,
     /// An operator or delimiter.
     symbol,
     /// Unclassified text retained for lossless reconstruction.

@@ -32,7 +32,9 @@ The optional reporter can precede or follow the rule option in check mode.
 A duplicate flag, invalid name or unsupported reporter fails before source access.
 The command does not combine an explicit selection with the declaration checks or load a profile.
 
-SwiftInspector passes the token stream directly to the selected check.
+SwiftInspector uses scanForRules for each selected check and for its candidate revision.
+This scan exposes comments in interpolations and preserves backtick names.
+Declaration checks keep the original scan method.
 Verifier requests a boundary revision for that same name. The file jobs and writer are unchanged.
 The scanner can accept declarations outside the parser subset. Only a complete scan can produce a report.
 

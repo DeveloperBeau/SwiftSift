@@ -1,6 +1,9 @@
 //! Lossless tokenization of the supported Swift source subset.
+mod BareSlash;
 mod Characters;
 mod NumberContext;
+mod PatternContext;
+mod Scanner;
 #[path = "Lexer.rs"]
 mod Scanning;
 mod Spellings;

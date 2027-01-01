@@ -26,7 +26,8 @@ The planner trusts the inspector for token classification and clean reports.
 A clean report requires no second scan.
 A changed candidate needs a fresh scan with no remaining findings or edits.
 Significant tokens must retain their kinds and spellings.
-Only line ending conversion can normalize CR and CRLF inside comments and literals.
+Only line ending conversion can normalize CR and CRLF inside comments, whole literals, string segments and string layout.
+Delimiter spellings remain exact. A segment cannot change into layout or the reverse.
 
 The boundary tests inject overlapping edits, missing findings, changed token ownership, bad positions and incomplete conversions.
 Generated cuts around multibyte values must leave the last value and the first complete break intact.

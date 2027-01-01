@@ -4,16 +4,16 @@ Lexer depends only on [Entities](Entities.md). It scans a UTF-8 buffer without a
 
 1. Classify the leading scalar using the [Swift lexical grammar](https://docs.swift.org/swift-book/documentation/the-swift-programming-language/lexicalstructure/). Group identifiers, operators, numeric literals and whitespace. Keep the leading byte order mark separate.
 2. Treat `#!` on the first line at byte zero or immediately after an initial byte order mark as a line comment. Reject misplaced script headers. Recognize comments before operator runs. A comment can start immediately after an operator ending in a star. Count nested block delimiters without recursion. Leave the newline after a line comment for the next token.
-3. Match quoted text and hash delimiters. Keep a whole string as one token. Recognize simple escapes and Unicode scalars. Report active interpolation, invalid escapes, unclosed comments or strings and extended regex delimiters at their starting byte.
+3. Match quoted text and hash delimiters. Recognize simple escapes and Unicode scalars. Report invalid escapes, unclosed comments or strings and extended regex delimiters at their starting byte.
 4. Separate a pound macro from its name. Group the seven directive keywords listed below. Preserve unclassified characters as unknown tokens.
 
-This is a scanner for a subset. It does not establish valid Swift syntax. Multiline string boundaries do not validate indentation. Active line continuations are unsupported. Reject backtick identifiers before their contents can start a false comment or string. Generic type endings and key paths can combine punctuation that SwiftParser splits in context. A bare regex can be mistaken for a comment or string and hide later code. Keep unsupported syntax out of edits.
+This is a scanner for a subset. It does not establish valid Swift syntax. The declaration scan keeps a whole string as one token and does not validate multiline indentation. It rejects interpolation, line continuations and backtick identifiers. Generic type endings and key paths can combine punctuation that SwiftParser splits in context. A slash can be ambiguous outside the supported single-line patterns. Keep unsupported syntax out of edits.
 
 For hash-delimited strings, only three opening quotes immediately followed by a line break start a multiline string. Treat U+FFF9 through U+FFFD as unknown outside comments and strings. The Swift book includes them in the identifier range. Apple Swift 6.4.4 rejects them in identifiers.
 
 An attached `!` or `?` forms one postfix token. A space, nonbreaking space, horizontal tab, line break, null byte, comment, opening delimiter or separator breaks attachment. A final vertical tab, form feed or byte order mark keeps the mark attached. Keep U+00A0 as an unknown token because Swift warns about it. Other operators can contain either mark after the first character.
 
-The scanner takes linear time. It can look ahead across a possible fraction before committing to a token. It uses constant auxiliary space apart from its output. Behavior tests check literal, identifier, operator and comment boundaries. Flow tests cover exact byte reconstruction, generated delimiter counts, mixed scalars and 4096 nested comments.
+The scanner takes linear time. It may look ahead to the first unescaped slash or line break. It can look ahead across a possible fraction before committing to a token. The declaration scan uses constant auxiliary space apart from its output. Behavior tests check literal, identifier, operator and comment boundaries. Flow tests cover exact byte reconstruction, generated delimiter counts, mixed scalars and 4096 nested comments.
 
 The scan method returns the start of the failing fragment in a SyntaxFailure. The tokens method keeps its existing string error by returning the reason. Generated behavior tests place an unfinished comment after Unicode, line endings and up to 64 spaces. They check the original offset, the message and the complete control.
 
@@ -51,3 +51,41 @@ These token boundaries do not expand the declarations accepted by [Parser](Parse
 Tests cover generated long names, exponents, range operators, mixed comments and malformed suffixes.
 Command tests preserve the significant spellings through a verified line ending conversion.
 They reject unsupported declarations before changing any earlier line.
+
+## Quoted source for selected rules
+
+The scanForRules method keeps a backtick name as one word with both delimiters.
+It rejects missing delimiters, empty names, controls, backslashes, unsupported whitespace and names made entirely of operators.
+
+The scanner divides a string into delimiters, segments and layout.
+An active interpolation contributes its escape, optional hashes, opening parenthesis, Swift tokens and closing parenthesis.
+Only a backslash with the opening hash count activates the escape.
+A decoded carriage return or line feed also ends a segment.
+The scanner preserves the original escape spelling.
+
+The closing quotes determine the required indentation of multiline content.
+A blank line with no spaces needs no indentation. A line with spaces must supply the full prefix.
+The scanner reserves one range per nonempty content line and adjusts the start of its first segment on closing.
+It discards empty ranges before returning the complete stream.
+Memory for the open multiline strings grows with their line count.
+Indentation checks apply to literal content. Swift expressions inside interpolations have their own whitespace tokens.
+
+Each nested expression has an independent number context.
+It counts parentheses, brackets and braces outside strings and comments.
+A missing or mismatched closing delimiter discards the whole scan.
+At most 32 interpolation levels and 1024 open delimiters in each expression are accepted.
+The scanner recognizes single-line bare regex literals at a detached slash, including after a prefix operator.
+It separates both slashes and preserves the pattern as one literal. Quotes and brackets inside it stay in the pattern.
+A slash next to a comment opener, a line break or an unmatched closing parenthesis can end the search.
+PatternContext distinguishes operands, member names, operator declarations and positions that take a value.
+A postfix operator or a member such as `value.in` leaves an operand on the left.
+The markers in `try!` and `try?` still allow a value. So do `while`, `switch` and `where`.
+BareSlash keeps an entire spaced binary operator such as `-/+/` together after an operand.
+Raw tabs interrupt a bare pattern. Nested character classes protect internal closing parentheses.
+The scanner accepts compact division and rejects ambiguous detached slashes inside interpolations.
+A prefix before a slash cannot suppress this check.
+It does not validate regex syntax. The boundary rules still check for ambiguous directives at the opening slash.
+
+QuotedSource tests check exact spans, physical and escaped line endings, nested comments, regex literals, refusal offsets and both limits.
+Generated fragments combine raw delimiters, mixed line endings, incomplete interpolations and Unicode.
+The command tests distinguish directives in comments from markers in quoted text.

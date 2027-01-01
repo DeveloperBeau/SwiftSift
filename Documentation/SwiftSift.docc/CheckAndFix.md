@@ -61,8 +61,12 @@ A formatter check returns 1 when it proposes a change. See <doc:Diagnostics> for
 The fix is quiet on success. It leaves unrelated spacing and imports unchanged.
 
 These rules require a complete lexical scan. They can check declarations outside the default parser's subset.
+The selected checks support backtick names, string interpolation, multiline continuations and simple single-line regex literals.
+Extended regex delimiters still stop the scan.
 They do not establish that the file compiles. Scanner errors and ambiguous directives stop processing that file.
-A comment containing the selected family's directive marker returns an error.
+A comment containing the selected family's directive marker returns an error, even inside an interpolation.
+The same marker in ordinary string text is data.
+An interpolation can nest up to 32 levels. Each expression can contain up to 1024 nested delimiters.
 A possible bare regex before that marker also stops the check. This can include division without spaces.
 The rules preserve the byte order mark and treat a CRLF pair as one ending.
 A reference tool may remove additional bytes on these inputs.

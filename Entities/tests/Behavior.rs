@@ -129,3 +129,44 @@ fn syntaxFailuresKeepTheByteIndexSeparateFromTheExplanation() {
         );
     }
 }
+
+#[test]
+fn potentialRegexStartsUseTheByteAfterEveryOperatorSlash() {
+    use Entities::{Token, TokenKind::*};
+    for (spelling, suffix, expected) in [
+        ("/", "", false),
+        ("/", " ", false),
+        ("/", "\n", false),
+        ("/", "\r", false),
+        ("/", "\t", false),
+        ("/", "\u{b}", true),
+        ("/", "😀", true),
+        ("÷/", "^", true),
+        ("÷/", " ", false),
+        ("+/+/", " ", true),
+        ("+", "/", false),
+        ("÷", "x", false),
+        ("./", "[", true),
+    ] {
+        for count in [0, 1, 17, 128] {
+            let prefix = "💡".repeat(count);
+            let source = format!("{prefix}{spelling}{suffix}");
+            let span = Span::new(&source, prefix.len(), prefix.len() + spelling.len()).unwrap();
+            let operator = Token { kind: symbol, span };
+            assert_eq!(operator.mayStartRegex(&source), expected, "{source:?}");
+            assert!(!operator.mayStartRegex(""));
+            for kind in [
+                word,
+                whitespace,
+                comment,
+                literal,
+                stringDelimiter,
+                stringSegment,
+                stringLayout,
+                unknown,
+            ] {
+                assert!(!Token { kind, span }.mayStartRegex(&source));
+            }
+        }
+    }
+}

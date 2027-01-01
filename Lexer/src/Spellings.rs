@@ -75,3 +75,25 @@ fn digitEnd(bytes: &[u8], start: usize, accepts: fn(&u8) -> bool) -> usize {
             .take_while(|byte| **byte == b'_' || accepts(byte))
             .count()
 }
+
+pub(super) fn quotedNameWidth(text: &str) -> Result<usize, &'static str> {
+    let tail = &text[1..];
+    let end = tail
+        .find(['\x60', '\r', '\n'])
+        .ok_or("Unterminated backtick identifier")?;
+    if tail.as_bytes()[end] != b'\x60' {
+        return Err("Unterminated backtick identifier");
+    }
+    let name = &tail[..end];
+    if name.trim_matches(' ').is_empty()
+        || name
+            .chars()
+            .any(|ch| ch == '\\' || ch.is_control() || ch != ' ' && ch.is_whitespace())
+        || name
+            .chars()
+            .all(|ch| ch == '.' || crate::Characters::extendsOperator(ch))
+    {
+        return Err("Invalid backtick identifier");
+    }
+    Ok(end + 2)
+}

@@ -48,7 +48,12 @@ impl Inspecting for SwiftInspector {
             }
             error.reason
         };
-        let tokens = self.lexer.scan(source).map_err(describe)?;
+        let tokens = if self.boundary.is_some() {
+            self.lexer.scanForRules(source)
+        } else {
+            self.lexer.scan(source)
+        }
+        .map_err(describe)?;
         let (statements, analysis) = if let Some(rule) = self.boundary {
             (vec![], self.rules.boundaryAnalysis(source, &tokens, rule)?)
         } else {
