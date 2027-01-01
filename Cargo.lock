@@ -14,6 +14,7 @@ dependencies = [
  "Lexer",
  "LocalFiles",
  "Parser",
+ "Preferences",
  "Rules",
 ]
 
@@ -71,6 +72,10 @@ version = "0.1.0"
 dependencies = [
  "Entities",
 ]
+
+[[package]]
+name = "Preferences"
+version = "0.1.0"
 
 [[package]]
 name = "Rules"

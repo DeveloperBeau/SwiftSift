@@ -3,8 +3,10 @@ use std::ffi::OsString;
 
 pub(super) const Usage: &str = concat!(
     "Usage: sift <check|fix> [--] <file>...\n",
+    "       sift rules [--config <file>]\n",
     "       sift --help\n",
     "       sift --version\n\n",
+    "Use rules to list selections and conflict preferences without checking sources.\n",
     "check reports findings without writing.\n",
     "fix applies verified assignment spacing and reports remaining findings."
 );
@@ -12,6 +14,7 @@ pub(super) const Usage: &str = concat!(
 pub(super) enum Arguments {
     help,
     version,
+    rules(Option<String>),
     check(Vec<String>),
     fix(Vec<String>),
 }
@@ -29,8 +32,23 @@ impl Arguments {
         match command.as_str() {
             "-h" | "--help" if inputs.next().is_none() => return Ok(Self::help),
             "--version" if inputs.next().is_none() => return Ok(Self::version),
+            "rules" => {
+                let Some(flag) = inputs.next() else {
+                    return Ok(Self::rules(None));
+                };
+                let usage = "Expected rules or rules --config <file>.";
+                if flag? != "--config" {
+                    return Err(usage);
+                }
+                let file = inputs.next().ok_or(usage)??;
+                if inputs.next().is_some() || file.starts_with('-') {
+                    return Err(usage);
+                }
+                validatePath(&file)?;
+                return Ok(Self::rules(Some(file)));
+            }
             "check" | "fix" => (),
-            _ => return Err("Expected check, fix, --help or --version."),
+            _ => return Err("Expected check, fix, rules, --help or --version."),
         }
         let mut hasPathMarker = false;
         for (index, argument) in inputs.enumerate() {
@@ -42,9 +60,7 @@ impl Arguments {
             if !hasPathMarker && path.starts_with('-') {
                 return Err("Place -- before paths that start with a dash.");
             }
-            if path.is_empty() || path.chars().any(char::is_control) {
-                return Err("Expected a nonempty path without control characters.");
-            }
+            validatePath(&path)?;
             if seen.insert(path.clone()) {
                 paths.push(path);
             }
@@ -58,4 +74,11 @@ impl Arguments {
             Self::fix(paths)
         })
     }
+}
+
+fn validatePath(path: &str) -> Result<(), &'static str> {
+    if path.is_empty() || path.chars().any(char::is_control) {
+        return Err("Expected a nonempty path without control characters.");
+    }
+    Ok(())
 }

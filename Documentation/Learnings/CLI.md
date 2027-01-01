@@ -23,3 +23,9 @@
 - Trap. A coordinate from a verification pass can point to unrelated bytes in the original file.
 - Evidence. The inspector test accepts the input and rejects a changed candidate on its second line. The candidate has no published location. A missing file after a malformed file also has no location.
 - Rule. Use a new inspector for each path. Record error positions only during the first inspection.
+
+## Configuration errors
+
+- Trap. Printing names while parsing a profile can expose a partial selection as valid output.
+- Evidence. The profile test selects a valid name followed by a misspelling. Standard output must stay empty.
+- Rule. Resolve all names before writing any selection.

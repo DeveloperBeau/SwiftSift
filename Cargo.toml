@@ -1,4 +1,4 @@
 [workspace]
 resolver = "3"
-members = ["Entities", "Domain", "Lexer", "Parser", "Rules", "EditSafety", "LocalFiles", "Check", "Fix", "CLI"]
+members = ["Entities", "Domain", "Lexer", "Parser", "Rules", "EditSafety", "LocalFiles", "Check", "Fix", "CLI", "Preferences"]
 exclude = ["Tools/Policy", "Tools/RustSyntax"]

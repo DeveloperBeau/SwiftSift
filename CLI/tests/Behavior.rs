@@ -23,8 +23,10 @@ impl SourceWriting for Forbidden {
 
 const Help: &str = concat!(
     "Usage: sift <check|fix> [--] <file>...\n",
+    "       sift rules [--config <file>]\n",
     "       sift --help\n",
     "       sift --version\n\n",
+    "Use rules to list selections and conflict preferences without checking sources.\n",
     "check reports findings without writing.\n",
     "fix applies verified assignment spacing and reports remaining findings.\n"
 );
@@ -63,7 +65,7 @@ fn expectUsage(args: Vec<OsString>, reason: &str) {
 
 #[test]
 fn incompleteAndUnknownCommandsRejectBeforeTheFirstRead() {
-    let command = "Expected check, fix, --help or --version.";
+    let command = "Expected check, fix, rules, --help or --version.";
     let file = "Expected at least one file path.";
     let dash = "Place -- before paths that start with a dash.";
     let path = "Expected a nonempty path without control characters.";
@@ -121,7 +123,7 @@ fn invalidTextAnywhereInThePathListRejectsTheWholeInvocation() {
 #[test]
 fn unavailableHelpOrVersionStreamsFailWithoutReadingAFile() {
     for mut stream in [Closed::duringWrite, Closed::duringFlush] {
-        for arg in ["-h", "--version"] {
+        for arg in ["-h", "--version", "rules"] {
             let mut errors = Vec::new();
             let status = CLI::run(
                 [arg.into()],
@@ -165,7 +167,59 @@ fn usageErrorsReachTheDiagnosticsStreamBeforeReturning() {
     assert_eq!(status, 2);
     assert_eq!(
         String::from_utf8(stream.received).unwrap(),
-        format!("sift: error: Expected check, fix, --help or --version.\n{Help}")
+        format!("sift: error: Expected check, fix, rules, --help or --version.\n{Help}")
     );
     assert!(stream.pending.is_empty());
+}
+
+#[test]
+fn ruleListsRequireOneOptionalConfigurationAndNoSourcePaths() {
+    for args in [
+        vec!["rules", "a.swift"],
+        vec!["rules", "--config"],
+        vec!["rules", "--config", "--"],
+        vec!["rules", "--config", "-bad"],
+        vec!["rules", "--config", "A", "B"],
+        vec!["rules", "--config", "A", "--config", "B"],
+    ] {
+        expectUsage(
+            args.into_iter().map(OsString::from).collect(),
+            "Expected rules or rules --config <file>.",
+        );
+    }
+    for path in ["", "path\nmore", "o\tp"] {
+        expectUsage(
+            vec!["rules".into(), "--config".into(), path.into()],
+            "Expected a nonempty path without control characters.",
+        );
+    }
+    expectUsage(
+        vec![
+            "rules".into(),
+            "--config".into(),
+            OsString::from_vec(vec![0xff]),
+        ],
+        "Arguments must use UTF-8.",
+    );
+}
+
+#[test]
+fn listingDefaultsNeverReadsASourceAndKeepsTheTwoConflictsVisible() {
+    let (status, output, diagnostics) = invoke(vec!["rules".into()]);
+    assert_eq!((status, diagnostics), (0, String::new()));
+    let lines: Vec<_> = output.lines().collect();
+    assert_eq!(lines.len(), 215);
+    assert_eq!(lines[0], "lint/attributeNameSpacing");
+    assert_eq!(lines[100], "lint/xctfailMessage");
+    assert_eq!(lines[101], "format/andOperator");
+    assert_eq!(lines[212], "format/yodaConditions");
+    assert_eq!(
+        &lines[213..],
+        [
+            "prefer trailingComma over trailingCommas",
+            "prefer openingBrace over wrapMultilineStatementBraces"
+        ]
+    );
+    assert!(lines[..101].windows(2).all(|p| p[0] < p[1]));
+    assert!(lines[101..213].windows(2).all(|p| p[0] < p[1]));
 }
