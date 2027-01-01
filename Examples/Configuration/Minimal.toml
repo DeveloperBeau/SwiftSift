@@ -1,0 +1,21 @@
+# Use two spaces per level. Pass this file with --config.
+schema = 1
+
+[lint]
+rules = ["forceCast", "indentationWidth", "lineLength", "trailingNewline"]
+
+[lint.settings]
+forceCast = "warning"
+trailingNewline = "error"
+
+# These style settings describe the selection. Sift does not enforce them yet.
+indentationWidth = { indentationWidth = 2 }
+lineLength = { warning = 120, error = 160 }
+
+[format]
+rules = ["indent", "wrap"]
+
+[format.settings]
+indent = 2
+tabWidth = 4
+maxWidth = 120

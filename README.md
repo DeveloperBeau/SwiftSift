@@ -49,6 +49,28 @@ printf 'let count = value as! Int\n' > target/Cast.swift
 The Kodeco setting reports a warning. Without `--config`, the same cast is an error.
 The [command guide](Documentation/SwiftSift.docc/CheckAndFix.md) lists the names, safe corrections and limits.
 
+## Choose a configuration
+
+Copy one of the [example profiles](Examples/Configuration/README.md) to `.swiftsift.toml`.
+Pass its path with `--config`. Sift only reads a profile when you supply it.
+
+| File | Use it to |
+| --- | --- |
+| [Defaults.toml](Examples/Configuration/Defaults.toml) | Pin the built-in selections. Uncomment individual entries to opt in. |
+| [Minimal.toml](Examples/Configuration/Minimal.toml) | Try two spaces per level, a 120-column wrapping target and two lint levels. |
+| [Tabs.toml](Examples/Configuration/Tabs.toml) | Compare the same line limits with one tab per level and a tab width of four. |
+
+```sh
+cp -n Examples/Configuration/Minimal.toml .swiftsift.toml
+./target/release/sift rules --config .swiftsift.toml
+printf 'let count = value as! Int' > target/Profile.swift
+./target/release/sift check --config .swiftsift.toml --rule lint/forceCast -- target/Profile.swift
+./target/release/sift check --config .swiftsift.toml --rule lint/trailingNewline -- target/Profile.swift
+```
+
+The short examples turn a forced cast into a warning and a missing final newline into an error.
+Run each check explicitly. Sift lists the style rules but does not yet enforce indentation, line length or wrapping.
+
 ## Choose when to run
 
 | Where | How |

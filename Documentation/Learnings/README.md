@@ -14,4 +14,4 @@
 - [Policy](Policy.md) records dependency, casing and documentation checks.
 - [RustSyntax](RustSyntax.md) covers the local Rust syntax visitor.
 - [RuleLab](RuleLab.md) records corrections, rule names, unapplied settings, error status, process audits and benchmark isolation.
-- [Profiles](Profiles.md) covers settings and path selection.
+- [Profiles](Profiles.md) covers settings, default selections and path selection.

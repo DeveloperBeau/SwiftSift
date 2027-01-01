@@ -1,0 +1,20 @@
+# Use one tab per level. Pass this file with --config.
+schema = 1
+
+[lint]
+rules = ["forceCast", "lineLength", "trailingNewline"]
+
+[lint.settings]
+forceCast = "warning"
+trailingNewline = "error"
+
+# These style settings describe the selection. Sift does not enforce them yet.
+lineLength = { warning = 120, error = 160 }
+
+[format]
+rules = ["indent", "wrap"]
+
+[format.settings]
+indent = "tab"
+tabWidth = 4
+maxWidth = 120

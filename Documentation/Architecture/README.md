@@ -14,4 +14,4 @@
 - [Policy](Policy.md) is current. It covers Rust checks, documentation links and registers.
 - [RustSyntax](RustSyntax.md) is current. It covers the local Rust syntax visitor.
 - [RuleLab](RuleLab.md) is current. It covers the Swift fixture catalog, native selections, lint errors, process audits, benchmarks and comparator.
-- [Profiles](Profiles.md) is current. It covers the standalone Swift projects.
+- [Profiles](Profiles.md) is current. It covers the standalone Swift projects and native configuration examples.
