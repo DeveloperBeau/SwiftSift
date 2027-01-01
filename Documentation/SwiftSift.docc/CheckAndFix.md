@@ -90,12 +90,22 @@ Selected checks recognize backtick names, string interpolation, multiline contin
 Selected checks also accept hash-delimited patterns such as `#/a/b/#` and `##/a/#b/##`.
 Apparent keywords and directive markers inside the pattern are data.
 A multiline pattern needs a closing delimiter on its own line.
-The scan does not validate the entire Swift or regex grammar. A bare regex next to a keyword can look like code.
+The scan does not validate the entire Swift or regex grammar.
+A slash attached to a keyword can change which expressions the syntax check sees.
+For example, `return/try! value/` produces no forced attempt report.
+Use a space before a bare regex or use hash delimiters to make the boundary clear.
+A quote in a compact pattern can still stop the scan.
+For division after a cast, use matching spaces around the slash, as in `value as! Int / count`.
+A slash attached only to the type can hide later diagnostics in the same expression.
+This also applies to a function type such as `(Int) async throws -> Int`.
+The check distinguishes a loop sequence after `in` from a statement after a closure signature.
+Fix syntax errors before relying on the list of findings.
 Inside a string interpolation you can pass a slash operator to a call such as `reduce(1, /)`.
 An unresolved slash or an ambiguous directive stops processing that file.
 A comment containing the selected family's directive marker returns an error, even inside an interpolation.
 The same marker in ordinary string text is data.
 An interpolation can nest up to 32 levels. Each expression can contain up to 1024 nested delimiters.
+Keyword checks also limit pending statement and expression headers to 1024.
 A possible bare regex before that marker also stops the check. This can include division without spaces.
 The boundary corrections preserve the byte order mark and treat a CRLF pair as one ending.
 A reference tool may remove additional bytes on these inputs.

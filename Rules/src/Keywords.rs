@@ -1,5 +1,49 @@
+#[path = "ArgumentRecovery.rs"]
+mod Arguments;
+#[path = "CastType.rs"]
+mod CastType;
+#[path = "KeywordRecovery.rs"]
+mod Recovery;
+#[path = "SwitchSubject.rs"]
+mod SwitchSubject;
+
 use crate::Rules;
 use Entities::{Analysis, DiagnosticRule, Finding, Token, TokenKind};
+
+const ScopeLimit: usize = 1024;
+
+// The lexer has already separated Swift operators from names, literals and trivia.
+// Accept custom operators as well as the standard ones.
+fn isOperator(kind: TokenKind, spelling: &str) -> bool {
+    kind == TokenKind::symbol
+        && !spelling.starts_with('#')
+        && !matches!(
+            spelling,
+            "" | "." | "," | ":" | ";" | "(" | ")" | "[" | "]" | "{" | "}" | "@" | "->"
+        )
+}
+
+// A comma or whitespace on the left gives an operator prefix spacing only when
+// the next operand touches it. Assignment and optional syntax have their own roles.
+fn isPrefixOperator(token: &Token, spelling: &str, source: &str) -> bool {
+    let right = &source[token.span.end()..];
+    !matches!(spelling, "=" | "?")
+        && isOperator(token.kind, spelling)
+        && !right.is_empty()
+        && !right.starts_with(char::is_whitespace)
+        && !right.starts_with([',', ';', ':', ')', ']', '}'])
+        && !right.starts_with("//")
+        && !right.starts_with("/*")
+}
+
+// Swift uses the last scalar before an operator for left binding.
+// A nonbreaking space separates it. Other skipped non-ASCII scalars
+// such as a byte order mark keep it attached during recovery.
+fn isLeftBound(gap: &str) -> bool {
+    gap.chars()
+        .next_back()
+        .is_none_or(|last| !last.is_ascii() && last != '\u{a0}')
+}
 
 impl Rules {
     /// Reports a selected keyword check in source order with no proposed edits.
@@ -19,13 +63,24 @@ impl Rules {
         let mut context = Context::default();
         let mut code = tokens
             .iter()
-            .filter(|token| !matches!(token.kind, TokenKind::whitespace | TokenKind::comment))
+            // Swift skips an unrecognized non-ASCII scalar as trivia.
+            // A key path or other ASCII punctuation still has a role.
+            .filter(|token| match token.kind {
+                TokenKind::whitespace | TokenKind::comment => false,
+                TokenKind::unknown => token
+                    .span
+                    .text(source)
+                    .is_some_and(|text| text.is_ascii() || text.chars().nth(1).is_some()),
+                _ => true,
+            })
             .peekable();
         while let Some(token) = code.next() {
             let text = token.span.text(source).expect("validated token");
             let next = code.peek().copied();
             context.prepare(source, token);
-            if token.kind == TokenKind::word
+            let skipped = context.skipsKeyword(token, text, next, source, code.clone());
+            if !skipped
+                && token.kind == TokenKind::word
                 && text == keyword
                 && context.matches(rule, token, next, source)
             {
@@ -50,11 +105,16 @@ impl Rules {
 #[derive(Clone, Copy, PartialEq)]
 enum Scope {
     arguments,
+    interpolation,
+    subscripts,
     parameters,
     collection,
     enumeration,
     members,
     block,
+    repeatBody,
+    doBody,
+    trailingBlock,
 }
 
 // A postfix compilation block must start with a member access, possibly in a nested block.
@@ -64,6 +124,18 @@ enum Conditional {
     afterValue,
     nested,
     postfix,
+}
+
+// Each pending case or body belongs to a single nesting depth.
+struct Header {
+    depth: usize,
+    kind: Recovery::Resume,
+    producesValue: bool,
+    hasBody: bool,
+    continuesSubject: bool,
+    subjectType: Option<SwitchSubject::SubjectType>,
+    patternEnd: usize,
+    outerQuestions: usize,
 }
 
 #[derive(Default)]
@@ -78,12 +150,32 @@ struct Context<'a> {
     isInCompilationCondition: bool,
     endsValue: bool,
     hasCastOperand: bool,
+    expectsOperand: bool,
+    isStatementCast: bool,
     openAngles: usize,
     followsTypeArguments: bool,
     previousEnd: usize,
+    recovery: Option<(usize, Recovery::Resume)>,
+    headers: Vec<Header>,
+    cast: CastType::Tail,
+    arguments: Arguments::ArgumentRecovery,
+    closedBlock: Option<Scope>,
 }
 
 impl<'a> Context<'a> {
+    // Optional chaining and forced unwraps can touch the next token. Other
+    // postfix operators need a gap or the end of the input on the right.
+    fn isPostfix(&self, token: &Token, spelling: &str, next: Option<&Token>) -> bool {
+        self.endsValue
+            && self.previousEnd == token.span.start()
+            && (matches!(spelling, "!" | "?")
+                || next.is_none_or(|value| value.span.start() > token.span.end()))
+            && !matches!(
+                spelling,
+                "(" | "[" | "{" | "," | ":" | ";" | "." | "@" | "="
+            )
+    }
+
     // A conditional compilation expression ends at the first line break outside its tokens.
     fn prepare(&mut self, source: &str, token: &Token) {
         if self.isInCompilationCondition
@@ -99,6 +191,8 @@ impl<'a> Context<'a> {
             self.isInCompilationCondition = false;
             self.endsValue = false;
             self.hasCastOperand = false;
+            self.expectsOperand = false;
+            self.isStatementCast = false;
             self.followsFunctionName = false;
             self.canNameActor = false;
             self.previous = "";
@@ -150,19 +244,26 @@ impl<'a> Context<'a> {
             .and_then(|next| next.span.text(source));
         if rule == DiagnosticRule::fallthrough {
             // A generic signature can end in a closing angle before the parameter list.
-            let hasParameterName = matches!(scope, Some(arguments | parameters))
-                && next.is_some_and(|next| next.kind == TokenKind::word);
+            let hasParameterName = matches!(
+                scope,
+                Some(arguments | interpolation | subscripts | parameters)
+            ) && next.is_some_and(|next| next.kind == TokenKind::word);
             return !(self.isInCompilationCondition
                 || hasParameterName
                 || following == Some(":")
-                    && (matches!(scope, Some(arguments | parameters)) || previous == "}")
+                    && (matches!(
+                        scope,
+                        Some(arguments | interpolation | subscripts | parameters)
+                    ) || previous == "}")
                 || previous == "," && following == Some("="));
         }
         if matches!(previous, "subscript" | "->" | "as") && self.earlier != "." {
             return false;
         }
         // Comments and whitespace between the keyword and bang change the expression.
-        if following != Some("!") || next.is_none_or(|next| next.span.start() != token.span.end()) {
+        if following != Some("!")
+            || next.is_none_or(|next| !isLeftBound(&source[token.span.end()..next.span.start()]))
+        {
             return false;
         }
         if rule == DiagnosticRule::forceCast {
@@ -171,7 +272,10 @@ impl<'a> Context<'a> {
                 || previous == "!" && token.span.start() == self.previousEnd
                 || isSeparatedMember
                 || matches!(previous, "(" | "[")
-                || matches!(scope, Some(arguments | collection)) && matches!(previous, "," | ":");
+                || matches!(
+                    scope,
+                    Some(arguments | interpolation | subscripts | collection)
+                ) && matches!(previous, "," | ":");
         }
         true
     }
@@ -231,7 +335,8 @@ impl<'a> Context<'a> {
     // A subscript can follow nested generic arguments with no intervening space.
     // Track only the possible angle balance. The scanner can group several closes in one operator.
     fn closesTypeArguments(&mut self, spelling: &str) -> bool {
-        if spelling == "<" && self.endsValue {
+        // In an expression the fused tilde is an operator, even before a subscript.
+        if CastType::opensArguments(spelling) && spelling != "<~" && self.endsValue {
             self.openAngles += 1;
         } else if matches!(
             spelling,
@@ -239,14 +344,9 @@ impl<'a> Context<'a> {
         ) {
             self.openAngles = 0;
         } else if self.openAngles > 0 && spelling.starts_with('>') {
-            let mut closes = 0;
-            for byte in spelling.bytes() {
-                match byte {
-                    b'>' => closes += 1,
-                    b'?' | b'!' => (),
-                    _ => return false,
-                }
-            }
+            let Some(closes) = CastType::closingAngles(spelling) else {
+                return false;
+            };
             let paired = closes <= self.openAngles;
             self.openAngles = self.openAngles.saturating_sub(closes);
             return paired;
@@ -262,6 +362,16 @@ impl<'a> Context<'a> {
         source: &str,
     ) -> Result<(), String> {
         use self::Scope::*;
+        // Conditional expressions can nest before their first opening brace.
+        if self.headers.len() > ScopeLimit
+            || self
+                .headers
+                .last()
+                .and_then(|header| header.subjectType.as_ref())
+                .is_some_and(SwitchSubject::SubjectType::exceedsNestingLimit)
+        {
+            return Err("Lint nesting limit".into());
+        }
         let kind = token.kind;
         let previous = self.previous;
         // Literal contents cannot open a scope, end a declaration or name a member.
@@ -273,10 +383,12 @@ impl<'a> Context<'a> {
         if kind == TokenKind::word
             && !matches!(
                 self.scopes.last(),
-                Some(arguments | parameters | collection)
+                Some(arguments | interpolation | subscripts | parameters | collection)
             )
         {
-            if matches!(spelling, "func" | "let" | "var" | "subscript" | "init") {
+            if previous == "do" && self.earlier != "." && spelling == "throws" {
+                self.nextBody.get_or_insert(doBody);
+            } else if matches!(spelling, "func" | "let" | "var" | "subscript" | "init") {
                 self.nextBody = None;
             } else if !matches!(self.earlier, "." | "import") {
                 match previous {
@@ -297,6 +409,11 @@ impl<'a> Context<'a> {
             }
         }
         self.canNameActor = spelling == "actor" && self.canStartDeclaration(source, token);
+        self.closedBlock = if spelling == "}" {
+            self.scopes.last().copied()
+        } else {
+            None
+        };
         let mut closesPostfix = false;
         if kind == TokenKind::symbol {
             closesPostfix = self.advanceCondition(spelling)?;
@@ -307,23 +424,44 @@ impl<'a> Context<'a> {
                 {
                     Some(parameters)
                 }
+                "(" if previous.is_empty()
+                    && source[..token.span.start()]
+                        .trim_end_matches('#')
+                        .ends_with('\\') =>
+                {
+                    Some(interpolation)
+                }
                 "(" => Some(arguments),
                 "[" if previous == "."
                     || (self.endsValue || self.followsTypeArguments)
                         && !source[self.previousEnd..token.span.start()].contains(['\r', '\n']) =>
                 {
-                    Some(arguments)
+                    Some(subscripts)
                 }
                 "[" => Some(collection),
-                "{" => Some(self.nextBody.take().unwrap_or(block)),
+                // A pending type owns this brace even when a label resembles a statement.
+                "{" if self.nextBody.is_some() => self.nextBody.take(),
+                "{" if previous == "repeat" && self.earlier != "." => Some(repeatBody),
+                "{" if previous == "do" && self.earlier != "."
+                    || self.currentHeader() == Some(Recovery::Resume::catchBody)
+                        && (previous == "catch" || self.endsValue && !self.expectsOperand) =>
+                {
+                    Some(doBody)
+                }
+                "{" if (self.endsValue && !self.expectsOperand || previous == "else")
+                    && self.currentHeader().is_some() =>
+                {
+                    Some(trailingBlock)
+                }
+                "{" => Some(block),
                 ")" | "]" | "}" => {
-                    self.scopes.pop();
+                    self.closeScope(spelling);
                     None
                 }
                 _ => None,
             };
             if let Some(scope) = opened {
-                if self.scopes.len() >= 1024 {
+                if self.scopes.len() >= ScopeLimit {
                     return Err("Lint nesting limit".into());
                 }
                 self.scopes.push(scope);
@@ -331,14 +469,7 @@ impl<'a> Context<'a> {
         }
         self.followsTypeArguments = kind == TokenKind::symbol && self.closesTypeArguments(spelling);
         // A left-attached postfix operator can finish the value before a cast.
-        let isAttached = self.endsValue && token.span.start() == self.previousEnd;
-        let isPostfix = isAttached
-            && (matches!(spelling, "!" | "?")
-                || next.is_none_or(|value| value.span.start() > token.span.end()))
-            && !matches!(
-                spelling,
-                "(" | "[" | "{" | "," | ":" | ";" | "." | "@" | "="
-            );
+        let isPostfix = self.isPostfix(token, spelling, next);
         // Recovery can attach a cast to an incomplete attempt or cast. Neither can end a statement.
         self.hasCastOperand = match (kind, spelling) {
             (TokenKind::word, "as") => self.endsValue,
@@ -354,9 +485,11 @@ impl<'a> Context<'a> {
                     || !matches!(
                         spelling,
                         "case"
+                            | "catch"
                             | "defer"
                             | "do"
                             | "else"
+                            | "fallthrough"
                             | "guard"
                             | "if"
                             | "import"
@@ -377,6 +510,13 @@ impl<'a> Context<'a> {
             TokenKind::symbol => closesPostfix || matches!(spelling, ")" | "]" | "}") || isPostfix,
             _ => false,
         };
+        // The colon's role is known only before consuming its matching question.
+        if spelling != ":" {
+            self.expectsOperand = previous != "."
+                && matches!(spelling, "return" | "throw" | "try" | "await" | "yield")
+                || matches!(spelling, "(" | "[" | ",")
+                || !self.endsValue && isOperator(kind, spelling);
+        }
         self.followsFunctionName = previous == "func" && self.earlier != "." && spelling != ":";
         self.earlier = previous;
         self.previous = spelling;

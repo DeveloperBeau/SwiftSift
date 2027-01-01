@@ -212,7 +212,10 @@ fn fragment(
     if Characters::isSpace(first) {
         return Ok((whitespace, run(text, Characters::isSpace)));
     }
+    // Swift recovers a detached combining mark and the following name as
+    // one identifier. A keyword inside that identifier has no separate role.
     if Characters::isHead(first)
+        || forRules && Characters::isCombining(first)
         || first == '$' && text[1..].starts_with(Characters::isContinuation)
     {
         return Ok((word, run(text, Characters::isContinuation)));

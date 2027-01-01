@@ -131,3 +131,9 @@
 - Trap. A detached slash may name a function inside an interpolation.
 - Evidence. Swift accepted `reduce(1, /)` in a string. Rejecting its slash prevented a real finding in the next interpolation.
 - Rule. Check for a complete regex first. Accept an unresolved operator only at an argument boundary. Keep comments and the following delimiter available to the scanner.
+
+## A name that starts with a combining mark
+
+- Trap. A scalar that cannot start a valid name can still start a name during recovery.
+- Evidence. SwiftParser returned one reference for a detached acute accent followed by `try`. SwiftLint found no forced attempt. Splitting the accent from the word exposed a false diagnostic.
+- Rule. Group the mark with its identifier continuations when scanning for rules. Keep the declaration scan strict. Test a detached mark, an operator suffix and a space before the real keyword.

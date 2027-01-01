@@ -57,6 +57,11 @@ They reject unsupported declarations before changing any earlier line.
 The scanForRules method keeps a backtick name as one word with both delimiters.
 It rejects missing delimiters, empty names, controls, backslashes, unsupported whitespace and names made entirely of operators.
 
+When a detached combining mark starts a token, scanForRules groups it with the following identifier characters.
+Swift recovers that text as one name. A keyword in the name has no separate role.
+The declaration scan keeps an initial combining mark as an unknown scalar.
+Both scans keep a combining mark attached to a preceding identifier or operator.
+
 The scanner divides a string into delimiters, segments and layout.
 An active interpolation contributes its escape, optional hashes, opening parenthesis, Swift tokens and closing parenthesis.
 Only a backslash with the opening hash count activates the escape.
