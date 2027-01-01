@@ -41,3 +41,15 @@
 - Trap. An unsuccessful signal can hide the original capture failure and skip cleanup.
 - Evidence. An overflow followed by a fast exit produced 143 permission errors and unreaped children in 300 calls on macOS.
 - Rule. Keep the capture failure. Attempt a bounded wait after every signal result.
+
+## Warmup isolation
+
+- Trap. A fresh home for every command discards compiler state even when the tool's result cache is off.
+- Evidence. With the same source and options, SwiftLint took a median of 92 ms with a new home and 46 ms with a stable private home.
+- Rule. Preserve one private home per executable across the benchmark. Refresh the files and working directory for every invocation.
+
+## Comparing different work
+
+- Trap. A command can return quickly because it skipped an operation or used different diagnostic rules.
+- Evidence. The duplicate import comparison produced a different column, message, stream and status despite identical source bytes.
+- Rule. Validate warmups and measured samples. Suppress the ratio for the entire workload on any difference.

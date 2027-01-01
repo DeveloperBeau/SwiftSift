@@ -1,4 +1,4 @@
-/// Resource use of one process. Wall time includes process startup.
+/// Resource use of a process or serial pipeline including startup.
 package struct Cost: Codable, Equatable, Sendable {
     let wallNS: UInt64
     let cpuUS: UInt64

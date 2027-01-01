@@ -87,6 +87,21 @@ It does not download anything. Use only trusted binaries.
 Append a single key such as `lint/force_cast` before the redirection to select one rule.
 Read the [audit guide](../Documentation/SwiftSift.docc/RuleLab.md) before interpreting results.
 
+## Benchmark local executables
+
+Use the same reference versions as the audit and start at the repository root.
+
+```sh
+cargo build --release --locked --offline --bin sift
+swift build --package-path Examples/RuleLab -c release
+lab=Examples/RuleLab/.build/release/RuleLab
+"$lab" benchmark "$PWD/target/release/sift" "$(command -v swiftlint)" "$(command -v swiftformat)" > target/benchmark.json
+```
+
+The full matrix includes a diagnostic case where Sift currently differs.
+A completed comparison with differences returns 1 and omits the ratio on the affected rows.
+Read the [workload register and measurement guide](../Documentation/SwiftSift.docc/Compatibility.md) for details.
+
 ## Standalone projects
 
 Open a Package.swift in Xcode or run these commands from the repository root.

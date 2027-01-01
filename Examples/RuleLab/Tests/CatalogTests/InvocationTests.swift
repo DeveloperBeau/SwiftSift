@@ -90,10 +90,10 @@ private enum Failure: Error, Equatable { case create, execute, remove }
     #expect(throws: (any Error).self) { try trial([], sdk: sdk).compileCommands(directory: folder) }
     let parent = ["HOME": "private", "TMPDIR": "other", "ABC": "hidden", "PATH": "tools",
                   "DEVELOPER_DIR": "developer", "TOOLCHAINS": "chosen", "SWIFT_DETERMINISTIC_HASHING": "1"]
-    #expect(call.environment(from: parent, directory: "trial") == [
-        "HOME=trial", "TMPDIR=trial", "LC_ALL=C", "PATH=tools", "DEVELOPER_DIR=developer", "TOOLCHAINS=chosen"
+    #expect(call.environment(from: parent, directory: "trial", homes: [absolute("tool"): "dedicated"]) == [
+        "HOME=dedicated", "TMPDIR=trial", "LC_ALL=C", "PATH=tools", "DEVELOPER_DIR=developer", "TOOLCHAINS=chosen"
     ])
-    #expect(trial(["f"], stable: true).environment(from: [:], directory: "x") == [
+    #expect(trial(["f"], stable: true).environment(from: [:], directory: "x", homes: [:]) == [
         "HOME=x", "TMPDIR=x", "LC_ALL=C", "SWIFT_DETERMINISTIC_HASHING=1"
     ])
 }
@@ -140,5 +140,17 @@ private func fixture(_ name: String, _ options: [String: Value], analyzer: Bool 
     #expect(throws: Tool.Failure.self) {
         try format.invocation(for: fixture("wrap", ["maxwidth": .integer(80)]), source: source,
                               name: "Test.swift", fix: true, sdk: nil)
+    }
+}
+
+@Test func onlyTheSelectedToolReusesItsHomeAcrossFreshInvocations() {
+    let selected = trial(["Example.swift"])
+    let homes = [absolute("other"): "wrong", absolute("tool"): "stable"]
+    for number in 0..<128 {
+        let scratch = "run\(number)"
+        for (map, expected) in [(homes, "stable"), ([:], scratch), ([absolute("other"): "wrong"], scratch)] {
+            let environment = selected.environment(from: ["HOME": "user"], directory: scratch, homes: map)
+            #expect(environment == ["HOME=\(expected)", "TMPDIR=\(scratch)", "LC_ALL=C"])
+        }
     }
 }
