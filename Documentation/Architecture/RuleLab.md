@@ -30,7 +30,18 @@ SwiftLint receives an isolated selection and a JSON configuration in YAML syntax
 Analyzer rules receive a single-file compilation database and the selected SDK.
 SwiftFormat receives an empty configuration, the exact rule spelling and the recorded options.
 Only the reference formatter audit requests deterministic Swift hashing.
-The Sift audit exercises its current check and fix commands. It measures the gap against each reference contract without selecting rules.
+The Sift audit takes a reference key and passes the native name to both commands.
+A lint analyzer uses the analyze family. Other rules keep their original family.
+For example, lint/trailing_newline selects lint/trailingNewline.
+Keep the file marker after all options. Only the check requests JSON.
+Both fixes use the same rule, including the pass over the first correction.
+
+The reference formatter uses Swift 6.0 as its baseline.
+The comparison measures native behavior on that source. It does not assert that Sift has a language version switch.
+An analyzer or an item with extra settings receives an untestedSettings difference on both native sources.
+The audit still records each observation. A coincidental match cannot count as a matching pair.
+Tests exercise the same native name in two families, analyzer names, aliases, extra options and generated file paths.
+They interleave checks and fixes and verify both source revisions, command arguments and report fields.
 
 Measurement starts a separate process group without a shell and drains both streams while waiting.
 Each command has a 30 second deadline and a two second cleanup budget.

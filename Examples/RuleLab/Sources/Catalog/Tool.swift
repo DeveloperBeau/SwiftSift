@@ -56,7 +56,10 @@ enum Tool: Equatable {
         let inputs = [(name, source)]
         switch self {
         case .sift:
-            return Invocation(executable: path, arguments: [fix ? "fix" : "check", "--"],
+            let family = item.analyzer ? "analyze" : item.family
+            let selection = ["--rule", "\(family)/\(item.name)"]
+            let flags = fix ? ["fix"] + selection : ["check"] + selection + ["--reporter", "json"]
+            return Invocation(executable: path, arguments: flags + ["--"],
                               files: inputs, configuration: nil, usesStableHashing: false, sdk: nil)
         case .lint:
             var options: [String: Value] = [:]
