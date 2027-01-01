@@ -254,3 +254,55 @@ fn selectedCommandsReachTheGuardedWriterOnceAndPreserveTheMark() {
         assert!(files.stage.borrow().is_none());
     }
 }
+
+#[test]
+fn trailingJSONUsesSeparateCRAndLFLinesWithoutMovingTheWrite() {
+    let original = "\u{feff}// 💡\r\nlet π = 2\r\n\r\n";
+    let files = Directory::new(original.as_bytes(), None);
+    let check = |expected: &str| {
+        let mut out = Vec::new();
+        let mut err = Vec::new();
+        let args = [
+            "sift",
+            "check",
+            "--rule",
+            "lint/trailingNewline",
+            "--reporter",
+            "json",
+            "--",
+            Source,
+        ]
+        .map(OsString::from);
+        assert_eq!(super::run(args, &files, &mut out, &mut err), 0);
+        assert_eq!(String::from_utf8(out).unwrap(), expected);
+        assert!(err.is_empty());
+        assert!(files.stage.borrow().is_none());
+    };
+    check(concat!(
+        r#"[{"file":"A Folder/é.swift","line":6,"reason":"Files should have a single trailing newline","rule_id":"trailing_newline","character":null,"severity":"Warning","type":"Trailing Newline"}]"#,
+        "\n"
+    ));
+    assert_eq!(*files.source.borrow(), original.as_bytes());
+    assert_eq!((files.writes.get(), files.copies.get()), (0, 0));
+    for _ in 0..2 {
+        let mut out = Vec::new();
+        let mut err = Vec::new();
+        let args = [
+            "sift",
+            "fix",
+            "--rule",
+            "lint/trailingNewline",
+            "--",
+            Source,
+        ]
+        .map(OsString::from);
+        assert_eq!(super::run(args, &files, &mut out, &mut err), 0);
+        assert!(out.is_empty() && err.is_empty());
+        check("[]\n");
+        assert_eq!(
+            *files.source.borrow(),
+            "\u{feff}// 💡\r\nlet π = 2\r\n".as_bytes()
+        );
+        assert_eq!((files.writes.get(), files.copies.get()), (1, 1));
+    }
+}

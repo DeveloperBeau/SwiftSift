@@ -1,6 +1,6 @@
 use crate::SelectionMode::SelectedRule;
 use crate::{Coordinates::Position, Diagnostics};
-use Entities::Finding;
+use Entities::{BoundaryRule, Finding};
 use std::io::{self, Write};
 
 pub(super) struct RuleReporter<'a> {
@@ -76,8 +76,15 @@ impl<'a> RuleReporter<'a> {
         let mut records = Vec::new();
         let mut position = Position::start();
         for finding in findings {
-            if self.isJSON && hasColumn {
-                position.advanceLint(source, finding.span.start());
+            if self.isJSON && title.is_some() {
+                // A repeated trailing CRLF is reported at its LF. Edits keep complete pairs.
+                let mut point = finding.span.start();
+                if matches!(rule, SelectedRule::boundary(BoundaryRule::trailingNewline))
+                    && source[point..].starts_with("\r\n")
+                {
+                    point += 1;
+                }
+                position.advanceLint(source, point);
             } else {
                 position.advance(source, finding.span.start());
             }

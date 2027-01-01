@@ -53,3 +53,9 @@
 - Trap. Writing each field separately repeats output work for every finding.
 - Evidence. A four-file workload with 3,600 findings ran faster when the reporter combined complete records. An interrupted group can still leave a partial array.
 - Rule. Escape the path once per file. Bound the pending bytes and stop on the first write or flush error.
+
+## Final newline reports
+
+- Trap. Using the reported line number as an edit position can split a line ending.
+- Evidence. After one line of text and two CRLF pairs, the lint JSON warning is on line four. The editor warning is on line two.
+- Rule. Use the last byte of the extra ending for lint JSON only. Keep the physical break and the edit range intact.

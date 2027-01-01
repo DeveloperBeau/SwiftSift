@@ -48,7 +48,9 @@ Operational errors still use standard error and return 2.
 The JSON reporter writes one array to standard output, with ordered records across paths.
 Each record has file, line, reason and rule_id. Lint records add character, severity and type. Boundary warnings have a null character.
 Keyword records count one-based UTF-16 units and ignore an initial byte order mark.
-Keyword records count CR and LF separately. Boundary records keep a CRLF pair together.
+Lint JSON counts CR and LF separately. A missing final newline points to the end of the file.
+For repeated final line breaks, this reporter counts up to the last CR or LF byte.
+The Xcode reporter and format JSON keep CRLF together. Corrections always use complete endings.
 A format difference returns 1 and prints one failure summary to standard error.
 A file error takes priority. Other successful checks can still contribute rows to the array.
 The reporter escapes the JSON file path once per file. It groups JSON records and Xcode lint lines into writes.
@@ -58,6 +60,7 @@ A complete error report can also return 2. Check the error stream and the full a
 
 The tests cover option order, partial writes, failed flushes, string escaping, multi-file order and generated line runs.
 They check the exact group limit and failures partway through a large report.
+Line report tests combine five mixed endings with a rejected file, a clean control and a missing final break.
 The executable tests check one guarded replacement, source drift, failed publication and repeat calls.
 
 ## Declaration checks
