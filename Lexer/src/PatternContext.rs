@@ -4,6 +4,7 @@ use Entities::TokenKind;
 #[derive(Clone, Copy)]
 pub(super) enum PatternContext {
     value,
+    argument,
     operand,
     member,
     afterTry,
@@ -29,16 +30,16 @@ impl PatternContext {
                 | "struct" | "subscript" | "switch" | "throw" | "throws" | "typealias" | "var"
                 | "where" | "while",
             ) => value,
+            (TokenKind::symbol, "(" | "," | ":") => argument,
             (TokenKind::symbol, ".") => member,
             (
                 TokenKind::symbol,
                 ")" | "]" | "}" | "->" | "@" | "#available" | "#unavailable" | "#sourceLocation",
             ) => operand,
             (TokenKind::symbol, "!" | "?") if matches!(self, afterTry) => value,
-            (
-                TokenKind::symbol,
-                "(" | "[" | "{" | "," | ":" | ";" | "=" | "#if" | "#else" | "#elseif" | "#endif",
-            ) => value,
+            (TokenKind::symbol, "[" | "{" | ";" | "=" | "#if" | "#else" | "#elseif" | "#endif") => {
+                value
+            }
             // With a gap on the right, an operator attached to the left is postfix.
             (TokenKind::symbol, _) if !isAttached => value,
             _ => operand,

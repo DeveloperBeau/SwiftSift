@@ -1850,3 +1850,72 @@ fn multilinePatternEscapesCannotConcealInterveningSwiftCode() {
         expectKeyword(&source, "fallthrough", None);
     }
 }
+
+#[test]
+fn operatorArgumentsLeaveFollowingFindingsVisibleAndPatternsQuiet() {
+    for (source, column) in [
+        (r#""\([1, 2].reduce(1, /)) \(try! g())""#, Some(27)),
+        (r#""\(apply(/,try! g()/))""#, None),
+        (r#""\(apply(/,try! g()))""#, Some(12)),
+        (r#""\(apply(/, /try!/))""#, None),
+        (r#""\([1, 2].reduce(1, /* π */ /)) \(try! g())""#, Some(36)),
+        (r#""\(apply(/+ /*c*/))""#, None),
+    ] {
+        expectKeyword(source, "forceTry", column.map(|c| (1, c)));
+    }
+    expectKeyword(
+        r#""\(apply(op: /)) \(x as! T)""#,
+        "forceCast",
+        Some((1, 22)),
+    );
+    expectKeyword(
+        r#""\(apply(/, 8 / 2)) \(x as! T)""#,
+        "forceCast",
+        Some((1, 25)),
+    );
+    expectKeyword(r#""\(apply(/,x as! T/))""#, "forceCast", None);
+}
+
+#[test]
+fn editsAcrossOperatorArgumentsStillRequireACompleteSafeScan() {
+    for (source, outcome) in [
+        ("let t = \"\\(use(/))\"\r\n", Ok("let t = \"\\(use(/))\"\n")),
+        (
+            "let t = \"\\(use(/x))\"\r\n",
+            Err("A:1:16: error: Ambiguous interpolation slash at byte 15\n"),
+        ),
+        (
+            "let t = \"\\(use(/+ /*swiftformat:disable*/))\"\r\n",
+            Err("A: error: Ambiguous rule directive after a slash\n"),
+        ),
+        (
+            "let t = \"\\(use(/ /*swiftformat:disable*/))\"\r\n",
+            Err("A: error: Unsupported rule directive in a comment\n"),
+        ),
+        (
+            "let t = \"\\(use(/+ /* // */))\"\r\n",
+            Ok("let t = \"\\(use(/+ /* // */))\"\n"),
+        ),
+    ] {
+        let files = Files::new(&[("A", source)], None);
+        let fix = ["fix", "--rule", "format/linebreaks", "A"];
+        let result = files.run(&fix);
+        match outcome {
+            Ok(corrected) => {
+                assert_eq!(result, (0, String::new()), "{source:?}");
+                assert_eq!(files.contents("A"), corrected);
+                assert_eq!(
+                    files.calls(),
+                    ["read A", &format!("write A {source} -> {corrected}")]
+                );
+                assert_eq!(files.run(&fix), (0, String::new()));
+                assert_eq!(files.calls(), ["read A"]);
+            }
+            Err(reason) => {
+                assert_eq!(result, (2, reason.into()), "{source:?}");
+                assert_eq!(files.calls(), ["read A"]);
+                assert_eq!(files.contents("A"), source);
+            }
+        }
+    }
+}
