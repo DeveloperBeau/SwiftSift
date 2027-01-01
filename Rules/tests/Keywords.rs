@@ -374,3 +374,443 @@ fn theClosingPatternDelimiterProvidesAnOperandEvenWithoutABody() {
         }
     }
 }
+
+#[test]
+fn attachedStatementHeadsSkipExpressionsUntilTheNextStatement() {
+    for head in [
+        "return",
+        "throw",
+        "in",
+        "where",
+        "case",
+        "if",
+        "guard",
+        "while",
+        "fallthrough",
+    ] {
+        for isMember in [false, true, false] {
+            let mut parts = vec![];
+            if isMember {
+                parts.extend([(word, "v"), (symbol, ".")]);
+            }
+            parts.push((word, head));
+            parts.extend([
+                (symbol, "/"),
+                (word, "try"),
+                (symbol, "!"),
+                (whitespace, " "),
+                (word, "v"),
+                (whitespace, " "),
+                (word, "as"),
+                (symbol, "!"),
+                (whitespace, " "),
+                (word, "T"),
+                (symbol, "/"),
+                (symbol, ";"),
+                (whitespace, " "),
+                (word, "try"),
+                (symbol, "!"),
+                (whitespace, " "),
+                (word, "x"),
+            ]);
+            let start = head.len() + if isMember { 2 } else { 0 };
+            let last = (start + 16, start + 19);
+            if !isMember {
+                positions(&parts, forceTry, &[last]);
+                positions(&parts, forceCast, &[]);
+            } else {
+                positions(&parts, forceTry, &[(start + 1, start + 4), last]);
+                positions(&parts, forceCast, &[(start + 8, start + 10)]);
+            }
+        }
+    }
+}
+
+#[test]
+fn recoveryDoesNotBypassNestingOrConditionalLimits() {
+    for depth in [1, 12, 1024, 1025, 1024] {
+        for (open, close, message) in [
+            ("(", ")", "Lint nesting limit"),
+            ("#if", "#endif", "Lint condition limit"),
+        ] {
+            let mut parts = vec![(word, "return"), (symbol, "/")];
+            if open == "#if" {
+                parts.push((symbol, "("));
+            }
+            parts.extend(vec![(symbol, open); depth]);
+            parts.extend([(word, "try"), (symbol, "!")]);
+            parts.extend(vec![(symbol, close); depth]);
+            if open == "#if" {
+                parts.push((symbol, ")"));
+            }
+            if depth > 1024 {
+                assert_eq!(analyze(&parts, forceTry), Err(message.into()));
+            } else {
+                positions(&parts, forceTry, &[]);
+            }
+        }
+    }
+}
+
+#[test]
+fn anUnexpectedParenthesisCannotCloseACollectionOrTheEnclosingBlock() {
+    for (middle, expected) in [(")", &[][..]), ("x", &[(10, 12)][..]), (")", &[][..])] {
+        let item = if middle == ")" { symbol } else { word };
+        let parts = [
+            (word, "try"),
+            (symbol, "!"),
+            (symbol, "/"),
+            (symbol, "["),
+            (item, middle),
+            (symbol, "]"),
+            (symbol, "/"),
+            (whitespace, " "),
+            (word, "as"),
+            (symbol, "!"),
+            (whitespace, " "),
+            (word, "T"),
+            (symbol, ";"),
+            (whitespace, " "),
+            (word, "try"),
+            (symbol, "!"),
+        ];
+        positions(&parts, forceCast, expected);
+        positions(&parts, forceTry, &[(0, 3), (17, 20)]);
+    }
+}
+
+#[test]
+fn onlyAPostfixSlashImmediatelyAfterACastTypeSkipsTheNextExpression() {
+    for marker in ["!", "?", ""] {
+        for (before, after, skipped) in [
+            ("", "", false),
+            ("", " ", true),
+            (" ", " ", false),
+            ("", "\t", true),
+            (" ", "", false),
+            ("", "\n", false),
+        ] {
+            let mut parts = vec![(word, "v"), (whitespace, " "), (word, "as")];
+            if !marker.is_empty() {
+                parts.push((symbol, marker));
+            }
+            parts.extend([(whitespace, " "), (word, "T")]);
+            if !before.is_empty() {
+                parts.push((whitespace, before));
+            }
+            parts.push((symbol, "/"));
+            if !after.is_empty() {
+                parts.push((whitespace, after));
+            }
+            parts.extend([
+                (symbol, "("),
+                (word, "try"),
+                (symbol, "!"),
+                (word, "x"),
+                (symbol, ")"),
+            ]);
+            if skipped {
+                positions(&parts, forceTry, &[]);
+            } else {
+                let start = 8 + marker.len() + before.len() + after.len();
+                positions(&parts, forceTry, &[(start, start + 3)]);
+            }
+        }
+    }
+}
+
+#[test]
+fn aClosureSearchChecksTheNestedScopeLimitAndTheOriginalSpans() {
+    for depth in [0, 1, 7, 32, 1023, 1024, 1025, 1023, 0] {
+        let mut input = vec![
+            (word, "let"),
+            (whitespace, " "),
+            (word, "v"),
+            (whitespace, " "),
+            (symbol, "="),
+            (whitespace, " "),
+            (word, "f"),
+            (symbol, "("),
+            (word, "a"),
+            (whitespace, " "),
+            (word, "as"),
+            (symbol, "!"),
+            (whitespace, " "),
+            (word, "T"),
+            (symbol, "/"),
+            (symbol, ","),
+            (whitespace, " "),
+        ];
+        input.extend(vec![(symbol, "["); depth]);
+        input.push((word, "b"));
+        input.extend(vec![(symbol, "]"); depth]);
+        input.extend([
+            (symbol, ","),
+            (whitespace, " "),
+            (symbol, "{"),
+            (whitespace, " "),
+            (word, "try"),
+            (symbol, "!"),
+            (whitespace, " "),
+            (word, "b"),
+            (whitespace, " "),
+            (symbol, "}"),
+            (symbol, ")"),
+            (symbol, ";"),
+            (whitespace, " "),
+            (word, "try"),
+            (symbol, "!"),
+            (whitespace, " "),
+            (word, "c"),
+        ]);
+        if depth > 1023 {
+            for rule in [forceCast, forceTry, fallthrough] {
+                assert_eq!(analyze(&input, rule), Err("Lint nesting limit".into()));
+            }
+        } else {
+            let first = 25 + 2 * depth;
+            positions(
+                &input,
+                forceTry,
+                &[(first, first + 3), (first + 11, first + 14)],
+            );
+            positions(&input, forceCast, &[(12, 14)]);
+            positions(&input, fallthrough, &[]);
+        }
+    }
+}
+
+#[test]
+fn pendingHeadersAreBoundedEvenBeforeTheFirstBrace() {
+    for depth in [1, 2, 32, 1023, 1024, 1025, 1024, 1] {
+        for header in ["if", "switch"] {
+            let mut parts = [(word, header), (whitespace, " ")].repeat(depth);
+            parts.extend([(word, "try"), (symbol, "!"), (whitespace, " "), (word, "x")]);
+            if depth > 1024 {
+                for rule in [forceTry, forceCast, fallthrough] {
+                    assert_eq!(analyze(&parts, rule), Err("Lint nesting limit".into()));
+                }
+            } else {
+                let start = depth * if header == "if" { 3 } else { 7 };
+                positions(&parts, forceTry, &[(start, start + 3)]);
+                positions(&parts, forceCast, &[]);
+                positions(&parts, fallthrough, &[]);
+            }
+        }
+    }
+    let mut series = [
+        (word, "if"),
+        (whitespace, " "),
+        (word, "x"),
+        (symbol, "{"),
+        (symbol, "}"),
+        (symbol, ";"),
+    ]
+    .repeat(2048);
+    series.extend([(word, "try"), (symbol, "!")]);
+    positions(&series, forceTry, &[(14336, 14339)]);
+}
+
+#[test]
+fn nestedAttributeArgumentsKeepTheirOriginalByteOffsets() {
+    for depth in [1, 2, 7, 64, 1024, 4096, 1] {
+        let closes = format!("{}&", ">".repeat(depth));
+        for spaced in [false, true, false] {
+            let mut parts = vec![
+                (word, "x"),
+                (whitespace, " "),
+                (word, "as"),
+                (symbol, "!"),
+                (whitespace, " "),
+                (symbol, "@"),
+                (word, "A"),
+                (symbol, "<"),
+            ];
+            parts.extend([(word, "B"), (symbol, "<")].repeat(depth));
+            parts.extend([
+                (word, "T"),
+                (symbol, closes.as_str()),
+                (word, "Q"),
+                (symbol, ">"),
+                (whitespace, " "),
+                (symbol, "("),
+                (word, "P"),
+                (symbol, ")"),
+                (whitespace, " "),
+                (symbol, "->"),
+                (whitespace, " "),
+                (word, "R"),
+            ]);
+            if spaced {
+                parts.push((whitespace, " "));
+            }
+            parts.extend([
+                (symbol, "/"),
+                (whitespace, " "),
+                (symbol, "("),
+                (word, "try"),
+                (symbol, "!"),
+                (whitespace, " "),
+                (word, "u"),
+                (symbol, "("),
+                (symbol, ")"),
+                (symbol, ")"),
+                (symbol, ";"),
+                (whitespace, " "),
+                (word, "try"),
+                (symbol, "!"),
+                (whitespace, " "),
+                (word, "z"),
+                (symbol, "("),
+                (symbol, ")"),
+            ]);
+            // Each B<T> layer adds three bytes around the inner type.
+            let offset = 3 * depth;
+            if spaced {
+                positions(
+                    &parts,
+                    forceTry,
+                    &[(26 + offset, 29 + offset), (37 + offset, 40 + offset)],
+                );
+            } else {
+                positions(&parts, forceTry, &[(36 + offset, 39 + offset)]);
+            }
+            positions(&parts, forceCast, &[(2, 4)]);
+            positions(&parts, fallthrough, &[]);
+        }
+    }
+}
+
+#[test]
+fn fusedAttributeSuffixesKeepTheNextStatementAtItsOriginalOffset() {
+    for (closing, expected) in [
+        (">?", &[(33, 36)][..]),
+        (">", &[(22, 25), (32, 35)][..]),
+        (">!", &[(33, 36)][..]),
+        (">", &[(22, 25), (32, 35)][..]),
+    ] {
+        let parts = [
+            (word, "let"),
+            (whitespace, " "),
+            (word, "v"),
+            (whitespace, " "),
+            (symbol, "="),
+            (whitespace, " "),
+            (word, "x"),
+            (whitespace, " "),
+            (word, "as"),
+            (symbol, "!"),
+            (whitespace, " "),
+            (symbol, "@"),
+            (word, "A"),
+            (symbol, "<"),
+            (word, "T"),
+            (symbol, closing),
+            (whitespace, " "),
+            (symbol, "/"),
+            (whitespace, " "),
+            (word, "try"),
+            (symbol, "!"),
+            (whitespace, " "),
+            (word, "f"),
+            (symbol, "("),
+            (symbol, ")"),
+            (symbol, ";"),
+            (whitespace, " "),
+            (word, "try"),
+            (symbol, "!"),
+            (whitespace, " "),
+            (word, "g"),
+            (symbol, "("),
+            (symbol, ")"),
+            (whitespace, "\n"),
+        ];
+        positions(&parts, forceTry, expected);
+        positions(&parts, forceCast, &[(10, 12)]);
+        positions(&parts, fallthrough, &[]);
+        positions(&parts, forceTry, expected);
+    }
+}
+
+#[test]
+fn genericAttributeNestingIsBoundedWithinEachSwitchSubject() {
+    for depth in [1, 2, 7, 64, 1023, 1024, 1025, 1024, 1] {
+        let mut parts = vec![
+            (word, "try"),
+            (symbol, "!"),
+            (whitespace, " "),
+            (word, "f"),
+            (symbol, "("),
+            (symbol, ")"),
+            (symbol, ";"),
+            (whitespace, " "),
+            (word, "switch"),
+            (whitespace, " "),
+            (unknown, "\\"),
+            (word, "Box"),
+            (symbol, "<"),
+        ];
+        parts.extend([(symbol, "@"), (word, "A"), (symbol, "<")].repeat(depth));
+        parts.push((word, "T"));
+        parts.extend([(symbol, ">"), (whitespace, " "), (word, "U")].repeat(depth));
+        parts.extend([
+            (symbol, ">"),
+            (symbol, "."),
+            (word, "x"),
+            (whitespace, " "),
+            (symbol, "{"),
+            (symbol, "}"),
+            (symbol, ";"),
+            (whitespace, " "),
+            (word, "try"),
+            (symbol, "!"),
+            (whitespace, " "),
+            (word, "g"),
+            (symbol, "("),
+            (symbol, ")"),
+        ]);
+        if depth > 1024 {
+            for rule in [forceTry, forceCast, fallthrough] {
+                assert_eq!(analyze(&parts, rule), Err("Lint nesting limit".into()));
+            }
+        } else {
+            // Each attribute adds six bytes around its type argument.
+            let offset = 6 * depth;
+            positions(&parts, forceTry, &[(0, 3), (31 + offset, 34 + offset)]);
+            positions(&parts, forceCast, &[]);
+            positions(&parts, fallthrough, &[]);
+        }
+    }
+}
+
+#[test]
+fn onlyASingleUnknownNonASCIIScalarCanBeSkippedAsTrivia() {
+    for (kind, gap, attached) in [
+        (unknown, "\u{2003}", true),
+        (unknown, "\u{a0}", false),
+        (unknown, "\u{feff}", true),
+        (unknown, "\u{2003}\u{2003}", false),
+        (literal, "\u{2003}", false),
+        (word, "\u{2003}", false),
+        (word, "\u{301}", false),
+        (word, "\u{1dc0}", false),
+        (unknown, "\\", false),
+        (unknown, "\u{2003}", true),
+    ] {
+        let tokens = [(word, "try"), (kind, gap), (symbol, "!"), (word, "x")];
+        positions(&tokens, forceTry, if attached { &[(0, 3)] } else { &[] });
+        positions(&tokens, forceCast, &[]);
+        positions(&tokens, fallthrough, &[]);
+    }
+    positions(
+        &[
+            (word, "π"),
+            (unknown, "\u{a0}"),
+            (word, "as"),
+            (symbol, "!"),
+            (word, "T"),
+        ],
+        forceCast,
+        &[(4, 6)],
+    );
+}

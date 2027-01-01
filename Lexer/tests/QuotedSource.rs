@@ -1811,3 +1811,45 @@ fn multilineOperatorArgumentsKeepAllCommentsAndPhysicalBreaks() {
         ],
     );
 }
+
+#[test]
+fn ruleScansKeepDetachedCombiningMarksWithTheRecoveredName() {
+    for mark in [
+        "\u{300}", "\u{301}", "\u{36f}", "\u{1dc0}", "\u{1dff}", "\u{20d0}", "\u{20ff}",
+        "\u{fe20}", "\u{fe2f}", "\u{300}",
+    ] {
+        for tail in [
+            "",
+            "try",
+            "as",
+            "fallthrough",
+            "_$7",
+            "\u{300}try",
+            "💡as",
+            "1$as",
+            "",
+        ] {
+            let name = format!("{mark}{tail}");
+            expect(&format!("{name}!"), &[(word, &name), (symbol, "!")]);
+        }
+        let op = format!("+{mark}");
+        expect(&format!("{op}try"), &[(symbol, &op), (word, "try")]);
+        expect(
+            &format!("{mark} try"),
+            &[(word, mark), (whitespace, " "), (word, "try")],
+        );
+        let declaration = format!("{mark}try");
+        let tokens = Lexer.tokens(&declaration).unwrap();
+        assert_eq!(tokens.len(), 2);
+        assert_eq!(tokens[0].kind, unknown);
+        assert_eq!(tokens[0].span.text(&declaration), Some(mark));
+        assert_eq!(tokens[1].kind, word);
+        assert_eq!(tokens[1].span.text(&declaration), Some("try"));
+    }
+    expect("\u{2003}try", &[(unknown, "\u{2003}"), (word, "try")]);
+    expect("\u{feff}try", &[(unknown, "\u{feff}"), (word, "try")]);
+    expect("1try", &[(literal, "1"), (word, "try")]);
+    expect("$", &[(unknown, "$")]);
+    let name = format!("{}as", "\u{301}".repeat(4096));
+    expect(&format!("{name}!"), &[(word, &name), (symbol, "!")]);
+}

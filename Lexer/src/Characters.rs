@@ -20,7 +20,8 @@ pub(super) fn isHead(value: char) -> bool {
         || (0x10000..=0xefffd).contains(&code) && code & 0xffff < 0xfffe
 }
 
-fn isCombining(value: char) -> bool {
+/// Reports whether the scalar can continue a name or operator as a combining mark.
+pub(super) fn isCombining(value: char) -> bool {
     matches!(value as u32, 0x300..=0x36f | 0x1dc0..=0x1dff | 0x20d0..=0x20ff | 0xfe20..=0xfe2f)
 }
 

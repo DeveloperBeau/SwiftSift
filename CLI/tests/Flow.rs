@@ -1,4 +1,6 @@
 //! Full command execution with in-memory files and captured output.
+#[path = "Support/CompactKeywords.rs"]
+mod CompactKeywords;
 #[path = "Support/ConfiguredRules.rs"]
 mod ConfiguredRules;
 #[path = "Support/RuleReports.rs"]
