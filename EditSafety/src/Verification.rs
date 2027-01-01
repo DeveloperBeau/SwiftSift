@@ -1,21 +1,7 @@
-use Entities::{AssignmentSeparator, Inspection, Statement, TokenKind};
+use Entities::{AssignmentSeparator, Inspection, Statement, Token, TokenKind};
 
 pub(super) fn validate(source: &str, inspection: &Inspection) -> Result<(), String> {
-    let mut end = 0;
-    for token in &inspection.tokens {
-        let text = token.span.text(source).ok_or("Invalid token range")?;
-        if token.span.start() != end
-            || text.is_empty()
-            || token.kind == TokenKind::whitespace
-                && !text.bytes().all(TokenKind::isPlainWhitespace)
-        {
-            return Err("Invalid token stream".into());
-        }
-        end = token.span.end();
-    }
-    if end != source.len() {
-        return Err("Incomplete token stream".into());
-    }
+    Token::validate(source, &inspection.tokens)?;
     let mut end = 0;
     for finding in &inspection.analysis.findings {
         if finding.span.start() < end || finding.span.text(source).is_none_or(str::is_empty) {

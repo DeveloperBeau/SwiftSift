@@ -43,3 +43,6 @@ Each path gets its own SwiftInspector. Its first inspection records a scanner or
 Behavior tests reject invalid encodings, control characters, bad commands and invalid paths before reading. Flow tests run the actual inspector, planner and jobs with memory-backed files. They check captured streams, statuses, original and revised bytes, repeated paths, failed writes and call order. Generated sources vary Unicode names, tabs, line endings and conditional regions. Closed and buffered streams verify that later files stay untouched after an output failure. Binary tests pass arguments through both file adapters to an in-memory directory. They interleave a check, a fix and repeat calls. They exercise malformed bytes, a late source change and cleanup after a failed rename.
 
 Tests interleave located errors, missing files, clean controls and warnings. They check split CRLF, invalid UTF-8 boundaries and the first rejected nesting level.
+
+The boundary flow test composes the lexer, library boundary checks and verifier with an in-memory inspector.
+It checks original and revised bytes, repeat calls and scan failures. It does not add a command.

@@ -1,7 +1,7 @@
-use crate::{Inspecting, Verification};
-use Entities::Revision;
+use crate::{Boundaries, Inspecting, Verification};
+use Entities::{BoundaryRule, Revision};
 
-/// A verifier for whole-separator edits against one source revision.
+/// A verifier for assignment and file boundary edits against one source revision.
 pub struct EditPlanner<'a> {
     inspector: &'a dyn Inspecting,
 }
@@ -10,6 +10,11 @@ impl<'a> EditPlanner<'a> {
     /// Creates a planner that checks each distinct revision with the same inspector.
     pub fn new(inspector: &'a dyn Inspecting) -> Self {
         Self { inspector }
+    }
+
+    /// Returns a stable revision containing only changes authorized by the selected boundary rule.
+    pub fn boundaryRevision(&self, source: &str, rule: BoundaryRule) -> Result<Revision, String> {
+        Boundaries::revision(self.inspector, source, rule)
     }
 
     /// Returns stable source and final diagnostics after verifying every proposed change.

@@ -20,3 +20,13 @@ An Inspection binds one token stream, statement list and analysis to the same in
 TokenKind defines plain whitespace for parsing and edit verification. It includes space, horizontal tab, carriage return and line feed. A test checks all 256 byte values. The lexer also recognizes vertical tab, form feed and null as whitespace. They cannot pass the parser.
 
 SyntaxFailure carries the diagnostic reason and a zero-based byte offset in the inspected source. Its constructor adds the byte offset to the explanation. A caller can preserve a message that omits the offset by supplying both fields directly. The behavior tests include messages that already contain numbers.
+
+## Boundary values
+
+BoundaryRule distinguishes the qualified selection name from the diagnostic identifier and optional lint title.
+Two rules check the start or end of a file. Two apply formatter line ending conventions.
+The [rule register](Rules.md) lists the names. The name tests insert characters at every position and swap families.
+
+Token.validate requires consecutive nonempty spans over the entire source.
+It checks plain whitespace for each token with that role.
+The tests cover gaps, overlaps, empty runs, incomplete coverage and every ASCII byte.

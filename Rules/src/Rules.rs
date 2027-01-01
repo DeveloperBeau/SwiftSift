@@ -2,7 +2,7 @@ use crate::AssignmentSpacing;
 use crate::Imports::DuplicateImports;
 use Entities::{Analysis, Statement};
 
-/// The ordered checks for simple bindings and plain imports.
+/// The checks for file boundaries, simple bindings and plain imports.
 pub struct Rules;
 
 impl Rules {

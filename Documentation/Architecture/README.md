@@ -1,12 +1,12 @@
 # Architecture
 
-- [Entities](Entities.md) is current. It covers source offsets, syntax failures and check results.
+- [Entities](Entities.md) is current. It covers source offsets, token coverage, rule identities and check results.
 - [Domain](Domain.md) is current. It covers source reading, analysis and guarded replacement.
 - [Lexer](Lexer.md) is current. It covers Swift token boundaries, error offsets and source preservation.
 - [Parser](Parser.md) is current. It covers top-level declarations and conditional positions.
 - [Preferences](Preferences.md) is current. It covers native rule lists and conflict preferences.
-- [Rules](Rules.md) is current. It includes the rule register and finding ranges.
-- [EditSafety](EditSafety.md) is current. It covers revision validation and stable edits.
+- [Rules](Rules.md) is current. It includes the rule register, file boundaries and finding ranges.
+- [EditSafety](EditSafety.md) is current. It covers assignment and file boundary verification.
 - [LocalFiles](LocalFiles.md) is current. It covers guarded source reads and replacements.
 - [Check](Check.md) is current. It covers read-only checks.
 - [Fix](Fix.md) is current. It covers verified per-file publication.
