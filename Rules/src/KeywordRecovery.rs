@@ -141,6 +141,8 @@ impl Context<'_> {
         self.previous = "";
         self.earlier = "";
         self.endsValue = false;
+        self.canSpecialize = false;
+        self.endsType = false;
         self.hasCastOperand = false;
         self.expectsOperand = false;
         self.isStatementCast = false;
@@ -148,7 +150,7 @@ impl Context<'_> {
         self.nextBody = None;
         self.openAngles = 0;
         self.followsTypeArguments = false;
-        self.canNameActor = false;
+        self.canNameDeclaration = false;
     }
 
     pub(super) fn currentHeader(&self) -> Option<Resume> {
@@ -158,11 +160,30 @@ impl Context<'_> {
             .map(|header| header.kind)
     }
 
+    // Conditions share a depth with their enclosing arguments or declarations.
+    pub(super) fn isInCondition(&self) -> bool {
+        matches!(self.currentHeader(), Some(Resume::ifBody | Resume::body))
+    }
+
+    fn outerQuestions(&self) -> usize {
+        self.headers
+            .last()
+            .filter(|entry| entry.depth == self.scopes.len())
+            .map_or(0, |entry| entry.outerQuestions)
+    }
+
+    // A question in the enclosing expression belongs to its own colon.
+    pub(super) fn hasSubjectQuestion(&self) -> bool {
+        self.arguments.questionCount(self.scopes.len()) > self.outerQuestions()
+    }
+
     // A left-separated operator attached to its operand starts a prefix expression.
     // Assignment, ternary punctuation and member access have their own syntax.
-    fn continuesExpression(&self, token: &Token, spelling: &str, source: &str) -> bool {
+    pub(super) fn continuesExpression(&self, token: &Token, spelling: &str, source: &str) -> bool {
         let attached = self.previousEnd == token.span.start();
-        matches!(spelling, "," | "." | "as" | "is" | "where")
+        self.clause.contains(token)
+            || self.isPostfixDirective(spelling)
+            || matches!(spelling, "," | "." | "as" | "is" | "where")
             || matches!(spelling, "(" | "[")
                 && (attached
                     || self.previous == "}"
@@ -171,22 +192,52 @@ impl Context<'_> {
                 && (attached || !super::isPrefixOperator(token, spelling, source))
     }
 
+    pub(super) fn isTrailingLabelColon(
+        &self,
+        spelling: &str,
+        next: Option<&Token>,
+        source: &str,
+    ) -> bool {
+        spelling == ":"
+            && self.previous != "default"
+            && self.earlier == "}"
+            && next.is_some_and(|item| {
+                item.kind == TokenKind::symbol && item.span.text(source) == Some("{")
+            })
+    }
+
     // A nested condition must not replace its enclosing condition or survive its own scope.
     fn recordHeader(&mut self, token: &Token, spelling: &str, next: Option<&Token>, source: &str) {
-        // An initial case or compilation directive makes this the switch body.
-        // Swift can parse a first default or attributed label in a trailing closure.
-        if matches!(spelling, "case" | "#if")
-            && self.previous == "{"
-            && let Some(header) = self.headers.last_mut()
+        // A leading case or accessor fixes the block's role. Only its
+        // direct tokens can end an attribute prefix.
+        if let Some(header) = self.headers.last_mut()
             && header.depth + 1 == self.scopes.len()
-            && header.kind == Resume::switchBody
+            && !header.hasBody
+            && header.blockPrefix.startsBody(token.kind, spelling) == Some(true)
         {
             header.hasBody = true;
         }
         let mut current = self.currentHeader();
+        // A trailing closure label neither starts the next case nor ends
+        // a pending ternary. The next brace still belongs to the expression.
+        if self.isTrailingLabelColon(spelling, next, source)
+            || self.previous == "}"
+                && token.kind == TokenKind::word
+                && super::isColon(next, source)
+                && !matches!(spelling, "case" | "default")
+                && !self.isBodyAt(self.scopes.len())
+        {
+            return;
+        }
         // Recording the colon consumes its question, so decide its role before that step.
-        let isTernaryColon = spelling == ":" && self.arguments.hasQuestion(self.scopes.len());
+        // A binding annotation or another condition must leave a question
+        // outside this header available to its own colon.
+        let outerQuestions = self.outerQuestions();
+        let isTernaryColon = spelling == ":" && self.hasSubjectQuestion();
         if spelling == ":" {
+            self.isCaseColon = !isTernaryColon
+                && (current == Some(Resume::caseBody)
+                    || self.previous == "default" && self.earlier != ".");
             self.expectsOperand = isTernaryColon
                 || matches!(
                     self.scopes.last(),
@@ -214,8 +265,10 @@ impl Context<'_> {
             && (onNewLine || super::isOperator(token.kind, spelling))
             && spelling != ":"
             && !continues;
+        let separatesStatements = self.startsStatementBranch
+            || endsBranch(spelling) && !self.isPostfixDirective(spelling);
         if current.is_some()
-            && (endsBranch(spelling)
+            && (separatesStatements
                 || startsItem && matches!(spelling, "case" | "let" | "var" | "(" | "["))
         {
             // A detached group cannot supply the missing switch body.
@@ -240,20 +293,23 @@ impl Context<'_> {
         }
         let isBinding =
             current.is_none() && self.previous != "." && matches!(spelling, "let" | "var");
-        let isQuestion = spelling == "?" && self.endsValue && token.span.start() > self.previousEnd;
+        let isQuestion = spelling == "?"
+            && (self.endsValue || self.endsType || self.followsTypeArguments)
+            && token.span.start() > self.previousEnd;
         self.arguments.record(
             self.scopes.len(),
             spelling,
-            startsItem || endsBranch(spelling),
+            startsItem || separatesStatements,
             isBinding,
             isQuestion,
+            outerQuestions,
         );
         if self
             .headers
             .last()
-            .is_some_and(|header| header.kind == Resume::switchBody)
+            .is_some_and(|header| header.kind != Resume::caseBody)
         {
-            self.recordSwitchSubject(token, spelling, next, source, isQuestion);
+            self.recordSubject(token, spelling, next, source, isQuestion);
         }
         // A closure in a condition can end before the condition does. Wait for the
         // token after its matching brace to distinguish a continuation from a new statement.
@@ -267,9 +323,7 @@ impl Context<'_> {
             // which block owns the next brace.
             if let Some(header) = self.headers.last_mut() {
                 header.hasBody |= matches!(self.previous, "else" | "catch")
-                    || self.previous == "}"
-                        && (header.kind != Resume::switchBody
-                            || self.closedBlock != Some(Scope::block));
+                    || self.previous == "}" && self.closedBlock != Some(Scope::block);
                 header.continuesSubject = false;
             }
             return;
@@ -288,15 +342,13 @@ impl Context<'_> {
         if self.previous == "."
             || spelling == "catch" && self.closedBlock != Some(Scope::doBody)
             || spelling == "while" && self.closedBlock == Some(Scope::repeatBody)
-            || self.scopes.last() == Some(&Scope::parameters)
+            || self.isLabel
             || header == Resume::caseBody
                 && matches!(
                     self.scopes.last(),
                     Some(Scope::enumeration | Scope::members)
                 )
-            || next.is_some_and(|item| {
-                item.kind == TokenKind::symbol && item.span.text(source) == Some(":")
-            })
+            || super::isColon(next, source)
             || header == Resume::caseBody && matches!(current, Some(Resume::body | Resume::ifBody))
         {
             return;
@@ -323,22 +375,40 @@ impl Context<'_> {
             kind: header,
             producesValue,
             hasBody: false,
+            openingEnd: 0,
+            blockPrefix: super::BlockPrefix::inactive,
             continuesSubject: false,
             subjectType: None,
+            isAvailability: false,
             patternEnd: 0,
             outerQuestions: self.arguments.questionCount(self.scopes.len()),
         });
     }
 
+    // The call visitor reads the decision before the closing brace leaves
+    // its scope. Skip only the inner headers that the brace will retire.
+    // A nested directive can confirm the body without visiting each ancestor.
+    pub(super) fn isBodyAt(&self, depth: usize) -> bool {
+        self.headers
+            .iter()
+            .rev()
+            .find(|header| header.depth <= depth)
+            .is_some_and(|header| {
+                header.depth == depth
+                    && (header.hasBody
+                        || header.openingEnd != 0 && self.lastDirectiveEnd > header.openingEnd)
+            })
+    }
+
     // A block after a value can already be the body. Swift keeps a following
     // comma or where clause across a line break. A closure literal has its own role.
-    fn finishHeader<'a>(
+    fn finishHeader(
         &mut self,
         token: &Token,
         spelling: &str,
         next: Option<&Token>,
         source: &str,
-        following: impl Iterator<Item = &'a Token>,
+        following: impl Iterator<Item = Token>,
     ) {
         use self::Resume::*;
         if !matches!(self.closedBlock, Some(Scope::trailingBlock | Scope::doBody))
@@ -349,7 +419,10 @@ impl Context<'_> {
         let current = self.currentHeader();
         let onNewLine = source[self.previousEnd..token.span.start()].contains(['\r', '\n']);
         let continues = self.continuesExpression(token, spelling, source);
-        let hasBody = current.is_some() && self.headers.last().is_some_and(|item| item.hasBody);
+        let hasBody = self.isBodyAt(self.scopes.len());
+        if hasBody && let Some(header) = self.headers.last_mut() {
+            header.hasBody = true;
+        }
         // A comma or where clause can follow the block on the next line.
         // A colon on its own line belongs to the surrounding expression.
         if current == Some(switchBody) && !hasBody {
@@ -481,13 +554,13 @@ impl Context<'_> {
     }
 
     // Continue checking scope and directive limits even when the parser skips an expression.
-    pub(super) fn skipsKeyword<'a>(
+    pub(super) fn skipsKeyword(
         &mut self,
         token: &Token,
         text: &str,
         next: Option<&Token>,
         source: &str,
-        following: impl Iterator<Item = &'a Token> + Clone,
+        following: impl Iterator<Item = Token> + Clone,
     ) -> bool {
         use self::Resume::*;
         let depth = self.scopes.len();
@@ -496,6 +569,25 @@ impl Context<'_> {
         } else {
             ""
         };
+        // A parameter can have both an external and an internal name.
+        // A real condition in its default value must still open a header.
+        let scope = self.scopes.last();
+        self.isLabel = token.kind == TokenKind::word
+            && matches!(
+                scope,
+                Some(
+                    Scope::arguments | Scope::parameters | Scope::subscripts | Scope::interpolation
+                )
+            )
+            && (super::isColon(next, source)
+                || matches!(scope, Some(Scope::arguments | Scope::parameters))
+                    && !self.isInCondition()
+                    && next.is_some_and(|name| name.kind == TokenKind::word)
+                    && super::isColon(following.clone().nth(1).as_ref(), source));
+        if self.endsValue && super::CastType::opensArguments(spelling) {
+            self.clause
+                .examine(token, self.prefix(), following.clone(), source);
+        }
         if self.ignoresArgument(token.span.start(), spelling) {
             return true;
         }
@@ -571,12 +663,7 @@ impl Context<'_> {
                 // A body completes its own questions, but an if or switch expression
                 // may still be the first initializer in a list of bindings.
                 if resumesBody {
-                    let outer = self
-                        .headers
-                        .last()
-                        .filter(|entry| entry.depth == depth)
-                        .map_or(0, |entry| entry.outerQuestions);
-                    self.arguments.keepQuestions(depth, outer);
+                    self.arguments.keepQuestions(depth, self.outerQuestions());
                 } else {
                     self.arguments.endExpression(depth);
                 }

@@ -87,6 +87,7 @@ impl ArgumentRecovery {
         startsItem: bool,
         isBinding: bool,
         isQuestion: bool,
+        outerQuestions: usize,
     ) {
         if startsItem || matches!(spelling, ";" | "}") {
             self.endExpression(depth);
@@ -106,10 +107,10 @@ impl ArgumentRecovery {
             entry.isBinding |= isBinding;
             if isQuestion {
                 entry.questions += 1;
-            } else if spelling == ":" {
-                entry.questions = entry.questions.saturating_sub(1);
+            } else if spelling == ":" && entry.questions > outerQuestions {
+                entry.questions -= 1;
             } else if spelling == "," {
-                entry.questions = 0;
+                entry.questions = entry.questions.min(outerQuestions);
             }
         }
     }
@@ -138,8 +139,7 @@ impl Context<'_> {
         offset < window.hiddenUntil || offset < window.patternsUntil && window.isPattern
     }
 
-    fn continuation(&self) -> Continuation {
-        let outer = self.scopes.len() - 1;
+    fn continuation(&self, outer: usize) -> Continuation {
         if self
             .headers
             .last()
@@ -160,10 +160,10 @@ impl Context<'_> {
     }
 
     // Only the first slash can use a boundary. Each lookahead visits a different suffix.
-    pub(super) fn closureFollows<'a>(
+    pub(super) fn closureFollows(
         &mut self,
         offset: usize,
-        following: impl Iterator<Item = &'a Token>,
+        following: impl Iterator<Item = Token>,
         source: &str,
     ) -> bool {
         if offset < self.arguments.closureBoundary {
@@ -174,7 +174,7 @@ impl Context<'_> {
         } else {
             "]"
         };
-        let mut scan = Lookahead::new(self.continuation(), target);
+        let mut scan = Lookahead::new(self.continuation(self.scopes.len() - 1), target);
         let mut previousEnd = offset;
         for (index, item) in following.enumerate() {
             let text = item.span.text(source).expect("validated token");
@@ -194,7 +194,7 @@ impl Context<'_> {
                 scan.crossesLine = true;
             }
             previousEnd = item.span.end();
-            if !scan.accepts(item, text, index == 0, source) {
+            if !scan.accepts(&item, text, index == 0, source) {
                 return false;
             }
         }

@@ -7,8 +7,9 @@ Sift runs locally without a separate linter or formatter.
 
 Without `--rule`, the CLI checks simple bindings and repeated plain imports.
 It rejects unsupported declarations. Use `sift rules` to inspect native profiles.
-The `--rule` option runs one of seven checks. Four can change file boundaries or line endings.
-Three report forced casts, forced tries and switch fallthrough without rewriting code.
+The `--rule` option runs one of 14 checks. Four can change file boundaries or line endings.
+The other ten report forced casts, forced tries, fallthrough, legacy calls, missing messages, false assertions and localization issues.
+These checks leave the source unchanged.
 Pass `--config` with one lint check to apply its [native severity setting](Documentation/SwiftSift.docc/Profiles.md).
 The remaining selections are unavailable as individual checks.
 See the [rule register](Documentation/Architecture/Rules.md) and [parser boundaries](Documentation/Architecture/Parser.md).
@@ -35,6 +36,7 @@ To check one rule on its own, use a qualified name.
 
 ```sh
 ./target/release/sift check --rule lint/forceTry --reporter xcode -- target/Example.swift
+./target/release/sift check --rule lint/xctfailMessage --reporter xcode -- target/Example.swift
 ./target/release/sift check --rule lint/trailingNewline --reporter json -- target/Example.swift
 ./target/release/sift fix --rule format/linebreaks -- target/Example.swift
 ```

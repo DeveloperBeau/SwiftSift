@@ -137,3 +137,9 @@
 - Trap. A scalar that cannot start a valid name can still start a name during recovery.
 - Evidence. SwiftParser returned one reference for a detached acute accent followed by `try`. SwiftLint found no forced attempt. Splitting the accent from the word exposed a false diagnostic.
 - Rule. Group the mark with its identifier continuations when scanning for rules. Keep the declaration scan strict. Test a detached mark, an operator suffix and a space before the real keyword.
+
+## Final raw continuations
+
+- Trap. Quoted and raw multiline strings can treat the last escaped break differently.
+- Evidence. Swift accepted a backslash and one matching hash before the final break of a raw string. It rejected a backslash in the same position in an ordinary string.
+- Rule. Validate the opening hashes and indentation. Keep the raw escape, horizontal space, break and closing indentation together.

@@ -34,7 +34,7 @@ The command does not combine an explicit selection with declaration checks.
 
 An explicit lint rule accepts one native profile. The command loads it once before reading sources.
 The rule and the paths come from the arguments. Lists and exclusions do not filter these paths.
-The five supported lint checks use simple severity settings. Each absent level inherits its default.
+The supported lint checks use simple severity settings. Each absent level inherits its default.
 An invalid level warns once per supported rule, in diagnostic rule order then boundary rule order.
 The command uses the default for that entry. A failed warning stream stops the run.
 The severity check skips unknown keys, unavailable checks and other tables.
@@ -59,7 +59,7 @@ Only a boundary fix requests a boundary revision from Verifier.
 A read-only fix runs CheckJob and discards findings. Failed reads or scans still fail the command.
 The scanner can accept declarations outside the parser subset. Only a complete scan can produce a report.
 
-The default reporter for one rule is xcode. Boundary checks use column one. Keyword checks report the one-based UTF-8 byte column.
+The default reporter for one rule is xcode. Boundary checks use column one. Keyword and call checks report the one-based UTF-8 byte column.
 A CRLF counts as one line break for Xcode.
 Lint findings use standard output. Warnings return 0 and errors return 2. Format errors use standard error and return 1.
 An empty check returns 0. A successful fix returns 0 without output.
@@ -67,7 +67,7 @@ Operational errors still use standard error and return 2.
 
 The JSON reporter writes one array to standard output, with ordered records across paths.
 Each record has file, line, reason and rule_id. Lint records add character, severity and type. Boundary findings have a null character.
-Keyword records count one-based UTF-16 units and ignore an initial byte order mark.
+Keyword and call records count one-based UTF-16 units and ignore an initial byte order mark.
 Lint JSON counts CR and LF separately. A missing final newline points to the end of the file.
 For repeated final line breaks, this reporter counts up to the last CR or LF byte.
 The Xcode reporter and format JSON keep CRLF together. Corrections always use complete endings.
@@ -80,6 +80,8 @@ A complete error report can also return 2. Check the error stream and the full a
 
 The tests cover option order, partial writes, failed flushes, string escaping, multi-file order and generated line runs.
 They check the exact group limit and failures partway through a large report.
+Call report tests check both reporters, severity overrides, nested calls and repeated paths.
+A failed source contributes no partial findings. A later source still runs.
 Line report tests combine five mixed endings with a rejected file, a clean control and a missing final break.
 The executable tests check one guarded replacement, source drift, failed publication and repeat calls.
 

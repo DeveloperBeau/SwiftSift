@@ -24,7 +24,18 @@ fn theCompleteExamplePinsTheBuiltInListsAndEveryOptInHasAValidName() {
     for name in ["forceCast", "forceTry"] {
         assert_eq!(selected.severity(name), SeveritySetting::error);
     }
-    for name in ["fallthrough", "leadingWhitespace", "trailingNewline"] {
+    for name in [
+        "fallthrough",
+        "leadingWhitespace",
+        "trailingNewline",
+        "legacyRandom",
+        "legacyUigraphicsFunction",
+        "xctfailMessage",
+        "fatalErrorMessage",
+        "discouragedAssert",
+        "nslocalizedstringKey",
+        "nslocalizedstringRequireBundle",
+    ] {
         assert_eq!(selected.severity(name), SeveritySetting::warning);
     }
     let all = Defaults.replace("    # \"", "    \"");

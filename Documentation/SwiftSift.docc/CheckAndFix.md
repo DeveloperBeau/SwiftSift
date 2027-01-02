@@ -58,6 +58,50 @@ These checks use local syntax. They do not validate a complete Swift program or 
 Each file can have up to 1024 nested scopes and 1024 nested conditional compilation blocks.
 Each selected rule can return up to 65,536 findings for one file.
 
+### Check a function call
+
+Use one of these selections with `sift check --rule`. Each reports a warning by default.
+A successful `fix` leaves the file unchanged. You decide how to change the call.
+
+| Name | What to look for |
+| --- | --- |
+| `lint/legacyRandom` | Calls to `arc4random`, `arc4random_uniform` or `drand48`. |
+| `lint/legacyUigraphicsFunction` | Calls that begin, read or end a legacy image context. |
+| `lint/xctfailMessage` | `XCTFail()` or a single empty string argument. |
+| `lint/fatalErrorMessage` | `fatalError()` or a single empty string argument. |
+| `lint/discouragedAssert` | An unlabeled first argument of `false` in `assert`. |
+| `lint/nslocalizedstringKey` | A key or comment that requires evaluation in `NSLocalizedString`. |
+| `lint/nslocalizedstringRequireBundle` | A call to `NSLocalizedString` without a direct `bundle` argument. |
+
+For example, save this line in `Labels.swift`.
+
+```swift
+let label = NSLocalizedString(key, comment: "Title of the menu")
+```
+
+```sh
+sift check --rule lint/nslocalizedstringKey --reporter xcode -- Labels.swift
+sift check --rule lint/nslocalizedstringRequireBundle --reporter json -- Labels.swift
+```
+
+The first command marks `key`. The second marks the function name.
+For a label stored in the main bundle, the following version satisfies both checks.
+
+```swift
+let label = NSLocalizedString("menu.title", bundle: .main, comment: "Title of the menu")
+```
+
+These checks examine free function calls using local syntax.
+For example, the assertion check flags `assert(false)` and `Swift::assert(false)`.
+The latter uses a module selector. The warning starts at `Swift`.
+The member call `Swift.assert(false)` does not match.
+A local function with the same name as a library function can also match.
+An argument label in a nested call belongs to that call alone.
+
+The two message checks flag a multiline string with one empty content line.
+They accept a multiline string with no content line or with a line continuation.
+Use <doc:Profiles> to raise the severity for the check you select.
+
 ### Run one file boundary rule
 
 Choose exactly one qualified name. The command runs only that check.
@@ -105,7 +149,8 @@ An unresolved slash or an ambiguous directive stops processing that file.
 A comment containing the selected family's directive marker returns an error, even inside an interpolation.
 The same marker in ordinary string text is data.
 An interpolation can nest up to 32 levels. Each expression can contain up to 1024 nested delimiters.
-Keyword checks also limit pending statement and expression headers to 1024.
+Keyword and call checks also limit pending statement and expression headers to 1024.
+Call checks can save up to 1024 argument lists while distinguishing generic types from comparisons.
 A possible bare regex before that marker also stops the check. This can include division without spaces.
 The boundary corrections preserve the byte order mark and treat a CRLF pair as one ending.
 A reference tool may remove additional bytes on these inputs.

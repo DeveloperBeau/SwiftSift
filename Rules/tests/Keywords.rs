@@ -1,4 +1,6 @@
-//! Exact keyword roles, original ranges and bounded diagnostic counts.
+//! Keyword and call roles, original ranges and bounded diagnostic counts.
+#[path = "Support/Calls.rs"]
+mod Calls;
 use Entities::{
     Analysis,
     DiagnosticRule::{self, *},
@@ -31,6 +33,34 @@ fn positions(parts: &[(TokenKind, &str)], rule: DiagnosticRule, expected: &[(usi
         forceCast => ("force_cast", "Force casts should be avoided"),
         forceTry => ("force_try", "Force tries should be avoided"),
         fallthrough => ("fallthrough", "Fallthrough should be avoided"),
+        legacyRandom => (
+            "legacy_random",
+            "Prefer using `type.random(in:)` over legacy functions",
+        ),
+        legacyUigraphicsFunction => (
+            "legacy_uigraphics_function",
+            "Prefer using `UIGraphicsImageRenderer` over legacy functions",
+        ),
+        xctfailMessage => (
+            "xctfail_message",
+            "An XCTFail call should include a description of the assertion",
+        ),
+        fatalErrorMessage => (
+            "fatal_error_message",
+            "A fatalError call should have a message",
+        ),
+        discouragedAssert => (
+            "discouraged_assert",
+            "Prefer `assertionFailure()` and/or `preconditionFailure()` over `assert(false)`",
+        ),
+        nslocalizedstringKey => (
+            "nslocalizedstring_key",
+            "Static strings should be used as key/comment in NSLocalizedString in order for genstrings to work",
+        ),
+        nslocalizedstringRequireBundle => (
+            "nslocalizedstring_require_bundle",
+            "Calls to NSLocalizedString should specify the bundle which contains the strings file",
+        ),
     };
     let source = parts.iter().map(|part| part.1).collect::<String>();
     let reports: Vec<_> = expected

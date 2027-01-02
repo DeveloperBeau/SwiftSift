@@ -1905,3 +1905,108 @@ fn editsAcrossOperatorArgumentsStillRequireACompleteSafeScan() {
         }
     }
 }
+
+#[test]
+fn callContextPreservesKeywordFindingsAcrossDeclarationsAndMultilineTypes() {
+    for (source, name, line, column) in [
+        ("@A actor S { func f(){ try! call() } }", "forceTry", 1, 24),
+        ("let a: actor\nf { try! call() }", "forceTry", 2, 5),
+        ("@A actor S { func f(){ x as! T } }", "forceCast", 1, 26),
+        ("let a = x ? b : actor\nf { x as! T }", "forceCast", 2, 7),
+        (
+            "let a: actor\nf { switch x { case .a: fallthrough\ndefault: break } }",
+            "fallthrough",
+            2,
+            25,
+        ),
+        (
+            "switch A<@Sendable\n() -> T>.f(try! g()) {\ndefault: break\n}",
+            "forceTry",
+            2,
+            12,
+        ),
+        (
+            "switch x {\ncase A<any\nB>(1):\nf(x as! T)\ndefault: break\n}",
+            "forceCast",
+            4,
+            5,
+        ),
+        (
+            "switch x {\ncase A<any\nB>(1):\nfallthrough\ndefault: break\n}",
+            "fallthrough",
+            4,
+            1,
+        ),
+        (
+            "struct S { let x = Foo<\nA, B\n>(try! f()) }",
+            "forceTry",
+            3,
+            3,
+        ),
+        ("let x = a is A<~P, T> && (try! f())", "forceTry", 1, 27),
+        ("let x = a is @A(x as! T)\nP && f()", "forceCast", 1, 19),
+        ("let x = any\ng { try! f() }", "forceTry", 2, 5),
+        ("var path = \\Box<~T, P>.m[try! f()]", "forceTry", 1, 26),
+        (
+            "enum E<let N: Int> { case drand48(Int)\nfunc g() { try! g() } }",
+            "forceTry",
+            2,
+            12,
+        ),
+        ("f { a() } label: { b() }.g(v as! T)", "forceCast", 1, 30),
+        (
+            "func foo<each T>() -> repeat each\ndrand48 { try! g() }",
+            "forceTry",
+            2,
+            11,
+        ),
+        (
+            "let x = foo { 1 }\ncompletion: { 2 }.then(try! g())",
+            "forceTry",
+            2,
+            24,
+        ),
+        (
+            "func g() { let x: any P\nasync(v as! T) }",
+            "forceCast",
+            2,
+            9,
+        ),
+        (
+            "func g() { typealias T = Int\n{}().g(try! g()) }",
+            "forceTry",
+            2,
+            8,
+        ),
+        (
+            "let g: nonisolated(nonsending)\n() async -> T { { switch v { case .a: fallthrough\ndefault: break } } }",
+            "fallthrough",
+            2,
+            39,
+        ),
+        (
+            "@_implements(P, drand48()) func g() { try! g() }",
+            "forceTry",
+            1,
+            39,
+        ),
+        (
+            "let t = \\await\nactor S<T> where T == drand48 { func g() { try! g() } }",
+            "forceTry",
+            2,
+            44,
+        ),
+        ("let x = v as each T<A,B> & (try! g())", "forceTry", 1, 29),
+        ("let x = v as each T & (v as! T)", "forceCast", 1, 26),
+        (
+            "let x = a as each T<() -> V> & (try! g())",
+            "forceTry",
+            1,
+            33,
+        ),
+    ] {
+        for rule in ["forceTry", "forceCast", "fallthrough"] {
+            expectKeyword(source, rule, (rule == name).then_some((line, column)));
+        }
+    }
+}
