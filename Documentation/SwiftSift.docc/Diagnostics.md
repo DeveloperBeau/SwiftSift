@@ -41,7 +41,10 @@ The Xcode reporter is the default. Lint findings go to standard output.
 Warnings return 0. Lint errors return 2. Forced casts and forced tries are errors by default.
 Use <doc:Profiles> to choose a different level for a selected lint check.
 Formatting differences appear as errors on standard error and return 1.
-Boundary findings point to column one. Keyword findings use the one-based UTF-8 byte column.
+Boundary findings point to column one. Keyword and call findings use the one-based UTF-8 byte column.
+A call warning points to the function name or the start of its module selector.
+For `Swift::fatalError()`, the warning points to `Swift`.
+A dynamic localization key or comment points to its argument.
 File and analysis errors use standard error and return 2.
 
 Add `--reporter json` to a selected check for one array on standard output.
@@ -61,7 +64,7 @@ For example, checking a single line with no ending under `lint/trailingNewline` 
 ]
 ```
 
-Keyword records have a numeric character field and a Warning or Error severity.
+Keyword and call records have a numeric character field and a Warning or Error severity.
 The character counts UTF-16 units from one and excludes the initial byte order mark.
 Lint JSON counts CR and LF separately. Xcode output and format JSON count CRLF as one line break.
 

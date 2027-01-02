@@ -69,6 +69,10 @@ A decoded carriage return or line feed also ends a segment.
 The scanner preserves the original escape spelling.
 
 The closing quotes determine the required indentation of multiline content.
+An ordinary multiline string cannot end in a line continuation.
+In a raw multiline string the final continuation includes a backslash and the matching hashes.
+Its layout token includes the optional horizontal space, the line break and the closing indentation.
+Extra spaces before the escape stay in the content.
 A blank line with no spaces needs no indentation. A line with spaces must supply the full prefix.
 The scanner reserves one range per nonempty content line and adjusts the start of its first segment on closing.
 It discards empty ranges before returning the complete stream.

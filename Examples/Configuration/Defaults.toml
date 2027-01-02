@@ -275,6 +275,13 @@ forceTry = "error"
 fallthrough = "warning"
 leadingWhitespace = "warning"
 trailingNewline = "warning"
+legacyRandom = "warning"
+legacyUigraphicsFunction = "warning"
+xctfailMessage = "warning"
+fatalErrorMessage = "warning"
+discouragedAssert = "warning"
+nslocalizedstringKey = "warning"
+nslocalizedstringRequireBundle = "warning"
 
 # The line length rule has separate thresholds.
 lineLength = { warning = 120, error = 200 }

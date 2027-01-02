@@ -87,6 +87,8 @@ A period can name a member on the same line. A line break before the keyword sta
 The check separates conditional compilation expressions from the first line of the guarded branch.
 Up to 1024 conditional compilation blocks can nest independently of the scope limit.
 A first branch that starts with member access keeps the base value for a cast after `#endif`.
+A postfix member chain retains the enclosing condition, case label, initializer and ternary question.
+A nested directive can introduce the first member. The first ordinary statement resets the declaration role.
 An empty first branch does not extend the value.
 This check does not resolve types or validate a complete Swift grammar.
 
@@ -137,10 +139,34 @@ Swift can treat a block beginning with `default` or an attributed default label 
 An operator on the same line can extend that subject. A later brace can supply the body.
 A scalar literal, a regex, a key path or the type after a cast or type check cannot take a trailing closure.
 A member such as `x.true` or `x.0` can take one. So can a collection, a subscript or a tuple.
-Swift can read a run of question marks or exclamation marks as key path components even after a space.
-For example, Swift can consume both marks of `??` after a bare key path and treat the next name as unexpected text.
-Grouping the path in parentheses permits the right operand to take a trailing closure.
-Each switch tracks its own key path. Commas and protocol compositions can occur inside generic arguments.
+Attached question and exclamation marks after a key path are components of that path.
+A separated mark is an operator. Its right operand can take a trailing closure.
+In a switch subject, the operand after a separated `??` can take the first block.
+
+SwiftLint 0.65.1 cannot parse an operator after a bare key path, such as `??` before a second argument.
+Swift compiles that source. SwiftLint reads the rest as unexpected text and misses the finding.
+The rule documentation describes no such exception, so Sift reports the finding.
+
+After an isolated function type a separated operator can introduce a closure or an implicit member.
+An attached optional suffix stays with the type.
+A closure used as an operand can itself take a trailing closure before the condition ends.
+Each condition, loop, catch pattern and switch tracks its own subject.
+An availability condition ends at its matching parenthesis. A later condition can still take a trailing closure.
+A shorthand binding can end with a type annotation. Its body starts at the brace after the type.
+An initializer or a later condition supplies its own expression. A comma inside a type argument list keeps the annotation open.
+An argument can contain a conditional binding. Its two names do not form a parameter label.
+The body ends the binding role in a list, a subscript or an interpolation.
+A label before a conditional statement differs from the colon before a value in an argument, a dictionary or a ternary.
+Only questions inside the current condition can be consumed by its colons or commas.
+A line break between the opening brace and the first token identifies a body.
+The break can occur inside a comment. A later break after a statement has a different role.
+A conditional compilation block inside the braces also identifies a body, even inside a nested block.
+The scanner compares the last directive offset with the opening brace when the block closes.
+An initial accessor name can also identify the body. Simple attributes can precede the name.
+The pending call reads this decision at the matching close. A following operator or argument cannot turn the subject into a call.
+A closure used as an operand has its own scope. Its first token does not decide the role of the next block.
+A completed body releases a closure statement on the next line, including its infix operands.
+Commas and protocol compositions can occur inside generic arguments of a key path.
 Swift accepts `<~` at the start of the root type arguments. It can parse the same token as an operator after a member.
 A minus sign starts a negative integer at the start of an argument. An exponent or a fractional part marks a floating point value.
 A binary subtraction, call or subscript between comparisons ends the path.
@@ -155,7 +181,9 @@ A space before a tilde can separate a type constraint from a modifier.
 
 The subject can also be a type expression. The check distinguishes `any P` from the call `any(x)`.
 An unqualified `inout` can introduce a grouped type. An ownership modifier can precede a collection type.
-The specifier `nonisolated(nonsending)` needs a following type. A member with that name can be a call.
+The specifier `nonisolated(nonsending)` needs a following type.
+A condition comma, `in` or `where` ends a key path or an isolated type at the outer level.
+A member such as `.where` stays in the key path. Type arguments, tuples and attribute arguments own their commas. A member with that name can be a call.
 A comma in a tuple cannot supply the missing type.
 After a direct type name, Swift can resume at the body even if the type arguments are incomplete.
 After a group, a metatype or a completed specialization, a less-than sign starts a comparison.
@@ -218,7 +246,12 @@ A comment separates the operator from the next operand.
 Assignment and a single question mark have their own roles.
 A prefix such as `await` can take its operand on the next line.
 A prefix such as `unsafe` needs an operand on the same line. A member with that name is a value.
-A compilation branch ends any pending binding or question at its depth.
+A statement branch ends the pending binding or question at its depth.
+A postfix branch continues the expression that owns the binding or question.
+A nested directive at the start of a postfix alternate inherits the same base.
+An empty inner branch leaves that base intact.
+A type annotation, type alias or function signature cannot supply a base for a member chain.
+The scanner reads the role at the depth of the directive even if its condition ends in parentheses.
 A closure on a new line starts without the binding or question from a skipped statement.
 A header records how many ternary questions were open when it started.
 When checking resumes at a condition body, it drops only the questions in that condition.
@@ -251,3 +284,153 @@ A quote in a compact pattern can stop the lexical scan.
 
 Keyword tests cover malformed streams, original spans, clean alternatives, generated gaps and the limits on scopes, headers, directives and findings.
 Command tests exercise real source scans, fix attempts and both reporters.
+
+## Call checks
+
+A call check reads the same validated source and tokens as a keyword check.
+The command selects one rule. Each rule below defaults to a warning and produces no edit.
+
+| Selection | Rule ID | Trigger |
+| --- | --- | --- |
+| `lint/legacyRandom` | `legacy_random` | A call to `arc4random`, `arc4random_uniform` or `drand48` |
+| `lint/legacyUigraphicsFunction` | `legacy_uigraphics_function` | A call to `UIGraphicsBeginImageContext`, `UIGraphicsBeginImageContextWithOptions`, `UIGraphicsEndImageContext` or `UIGraphicsGetImageFromCurrentImageContext` |
+| `lint/xctfailMessage` | `xctfail_message` | `XCTFail` with no arguments or only an empty string |
+| `lint/fatalErrorMessage` | `fatal_error_message` | `fatalError` with no arguments or only an empty string |
+| `lint/discouragedAssert` | `discouraged_assert` | A literal `false` as the first argument of `assert` without a label |
+| `lint/nslocalizedstringKey` | `nslocalizedstring_key` | A dynamic first unlabeled argument or first `comment` value in `NSLocalizedString` |
+| `lint/nslocalizedstringRequireBundle` | `nslocalizedstring_require_bundle` | No direct `bundle` argument to `NSLocalizedString` |
+
+### Finding a call
+
+Keywords visits significant tokens in source order. It shares the scope and recovery state with Calls.
+Locations in CallRoles tracks the role of the next token at each depth.
+Keyword and call checks use the same statement boundaries.
+They distinguish declarations, types, attributes and availability conditions from ordinary values.
+The checks match a free function by name. They cannot distinguish a shadowing declaration from the library function at a call site.
+A module selector such as `Swift::` and the selected name form one reference.
+The two colons must be adjacent. The module name can end on an earlier line.
+Trivia after the colons must stay on the same line as the selected name.
+After a missing name, a new statement can start on the next line. An argument list still owns its contents.
+The scanner keeps the entire range and compares the final name. A member access through a period remains a member.
+
+Line breaks preserve the current expression before a member access, an infix operator, a trailing closure or a ternary colon.
+A label between two trailing closures continues the call.
+An invocation, subscript, operator or member can follow the last closure.
+A declaration body ends the declaration. The next statement can start with a closure or an implicit member.
+A switch label can continue through several binding patterns and a condition.
+The first statement after the label can call a function.
+ArgumentClause looks ahead from a possible opening angle. It records the last token examined and the ranges of matched pairs.
+Closing an outer pair replaces its nested ranges. An unmatched comparison cannot join two separate ranges.
+A line break or comma within a closed type argument list keeps the initializer, parameter default or switch header open.
+A comparison can contain a closed list on its right.
+A new name on the next line stops an unfinished comparison from taking the next declaration's closing angle.
+A type modifier, attribute or effect can keep the type open across a line break.
+Lookahead stops after 1024 nested angles or groups. Nested openers reuse the earlier scan.
+A member macro can contain calls in its arguments.
+An argument label can use a declaration keyword without starting a declaration.
+A parameter can have one or two names before its colon. A keyword in either position belongs to the label.
+The default value can contain an independent condition or a call with a trailing closure.
+The signature determines whether the next group declares parameters.
+This includes generic functions, operators, failable initializers, subscripts and macros.
+A tuple in a case or catch pattern can contain calls, casts and throwing expressions.
+
+ClosureParameters looks for the end of a signature after an opening group in a block.
+The group can follow attributes or a capture list. Effects and a return type can precede `in`.
+An async invocation after a tuple does not by itself make the tuple a parameter list.
+A later loop or member named `in` cannot turn an ordinary statement into a signature.
+Swift can recover a malformed signature at a later `in` when the expression starts with a closure.
+A return type attribute can contain a closure with its own parameters, statements and terminators.
+The scan remembers nested signatures in attribute arguments and the last token examined.
+The lookahead stops at 1024 pending groups. The main scan enforces the same nesting limit.
+
+Function signatures keep their result types through effects, attributes and protocol compositions.
+A same-type requirement in a declaration header names a type. This also applies to initializers and functions without an explicit result.
+An effect continues a function type. An `async` call on the next line can start a statement after a type.
+An integer generic parameter such as `let N: Int` belongs to its declaration.
+A pack expansion or ownership modifier can precede a type on the next line.
+The opening parenthesis of `nonisolated(nonsending)` must be on the same line as the modifier.
+Without it, `nonisolated` names a type and a line break ends that type.
+TypePrefix records whether an attribute or an isolation argument precedes a name.
+After a type attribute, an ownership word such as `sending` can name the type.
+A name after `each` or `~` can also end the type.
+A cast to a pack element ends before a binary ampersand.
+An arrow inside the element's generic arguments or parameter group keeps the outer element open.
+Attribute tracks qualified names and type arguments on a declaration or type.
+On a declaration, `_implements`, `_dynamicReplacement`, `_specialize`, `derivative` and `transpose` can name a target such as `f()`.
+That name is a reference. Arguments of a nested attribute can contain calls.
+A qualified attribute or a type attribute with the same name takes ordinary expressions.
+A declaration can follow a closure signature, a switch label, a transfer or a compilation condition.
+Commas in a type or requirement list preserve the role of its next attribute.
+The argument list of an attribute can contain a cast. The scanner saves the enclosing cast at the opening parenthesis.
+The matching close restores the type, pack element and statement state. A malformed closer releases abandoned groups.
+An actor or macro declaration can follow attributes, modifiers, a switch label, a closure signature or a return.
+A type annotation or a ternary colon can instead introduce a name such as `actor`.
+A member case declares a name. A pattern in a conditional initializer can contain a call.
+A condition in a default argument or property initializer owns its commas.
+The following expression can contain calls and forced attempts at the declaration depth.
+A comma in a condition cannot start another localization argument.
+The next argument starts after the entire conditional value.
+An attributed function type after `case is` leaves the following expression visible.
+Without `is`, Swift rejects that pattern when checking types.
+On that invalid input SwiftLint can skip calls that the Swift parser and Sift still identify.
+
+The first unescaped `willSet`, `didSet` or `init` after simple attributes suppresses the outer call diagnostic.
+This includes a body that begins with `didSet()`. A qualified or generic attribute ends the accessor check.
+BlockPrefix reads the direct tokens of the block for both conditions and ordinary calls.
+Nested argument groups have their own depth. An unfinished attribute cannot cause another scan of the remaining file.
+Calls inside the body keep their own locations.
+CastType recognizes the type after `as` or `is` and standalone types introduced by `any` or `inout`.
+A cast can end before an operator. A call after that operator belongs to the expression.
+A spaced closing angle can finish a type before a new statement.
+A word like `sending` can name the type when the next token cannot start one.
+A binary tilde leaves its right operand visible. A prefix tilde can start a suppressed constraint.
+A qualified attribute belongs to the type until the scanner has consumed its name.
+A separated exclamation mark can act as a binary operator after a value. A prefix can start a new line.
+
+A key path root names a type. Its `.Type` or `.Protocol` suffix denotes a metatype.
+The same word after a property or a subscript names a member. A subscript in that path can contain a call.
+
+A parenthesis can follow the name on the same line. A trailing closure can supply the call without parentheses.
+A list of labels alone makes a function reference. A subsequent invocation can call that reference.
+A condition can end with a name immediately before the body. The surrounding syntax determines whether that brace opens a trailing closure.
+
+### Classifying arguments
+
+CallArguments reads values and labels only at the direct depth of its call.
+A nested invocation has its own state. A label in that invocation cannot supply the outer bundle.
+String delimiters, layout, content and interpolation have different roles.
+An empty string literal can have raw delimiters. An interpolated string is dynamic.
+The message checks count one blank content line as empty.
+Adjacent multiline delimiter lines have no content line and pass those checks.
+An empty raw content line with one final continuation still has two layout breaks and triggers both checks.
+Interior continuations or extra spaces keep a message from being empty.
+An expression of string literals joined by binary operators can remain static for the key check.
+Assignment and a conditional expression require evaluation.
+
+CallSpecializations saves the current argument list at a possible opening angle.
+TypeArguments checks nested names, type attributes and groups. SwitchSubject uses the same type checks.
+A closing angle and the following token can establish a specialization. The saved list then replaces the tentative arguments.
+At the end of an unfinished call, a closing angle alone completes the type list.
+Swift can read the end of a cast type and the next operator from one token.
+The call check counts the closing angles before treating the suffix as part of the next expression.
+A comparison leaves its commas in the argument list.
+A literal, a completed group, an implicit member or a metatype cannot take another specialization.
+An explicit member can take type arguments. So can a property in a key path without a root.
+Bare `Any` cannot take type arguments. The escaped name and a member named `Any` can.
+A prefix such as `repeat` can introduce an implicit member.
+The gaps around an operator distinguish a prefix from a name in a comparison.
+A member, cast type or key path root with the same spelling can end the preceding operand.
+The words `any`, `some` and `each` can name types after a modifier or in a composition.
+The words `any` and `some` can also name values in a comparison. An abandoned candidate releases its saved lists.
+An expression inside an attribute can call another function while the enclosing type remains open.
+
+### Findings and limits
+
+The key check points to the first token of each dynamic value. Other call checks point to the start of the reference, including any module selector.
+Nested invocations can finish first, so the check orders findings by their original byte offsets before returning them.
+Syntax recovery can report an unfinished call at the end of a file. A failed scan or invalid stream returns no analysis.
+
+The scope limit is 1024. The scanner also limits saved call argument lists to 1024 and findings to 65,536.
+The rule tests exercise each limit, invalid streams, Unicode ranges, incomplete calls and reuse after failures.
+Command tests interleave calls, references, nested attributes, comparisons, static values and controls.
+They verify profile levels, Xcode and JSON output, failed reads and read-only fixes.

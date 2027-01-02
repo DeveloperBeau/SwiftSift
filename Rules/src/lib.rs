@@ -1,4 +1,4 @@
-//! Read-only analysis of file boundaries, keywords and declarations from one checked source revision.
+//! Read-only analysis of file boundaries, keywords, calls and declarations from one checked source revision.
 mod AssignmentSpacing;
 mod Boundaries;
 #[path = "DuplicateImports.rs"]

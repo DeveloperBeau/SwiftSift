@@ -132,6 +132,7 @@ schema = 1
 forceCast = "warning"
 forceTry = { severity = "warning" }
 fallthrough = "error"
+xctfailMessage = "error"
 leadingWhitespace = "warning"
 trailingNewline = "error"
 ```
@@ -141,12 +142,19 @@ trailingNewline = "error"
 | forceCast | error | None |
 | forceTry | error | None |
 | fallthrough | warning | None |
+| legacyRandom | warning | None |
+| legacyUigraphicsFunction | warning | None |
+| xctfailMessage | warning | None |
+| fatalErrorMessage | warning | None |
+| discouragedAssert | warning | None |
+| nslocalizedstringKey | warning | None |
+| nslocalizedstringRequireBundle | warning | None |
 | leadingWhitespace | warning | Remove leading whitespace |
 | trailingNewline | warning | Keep one complete ending |
 
 The keys are case sensitive. A level can use any ASCII case. Extra spaces inside a level are significant.
 A table needs a direct severity field. Other fields in that table are ignored.
-An omitted entry keeps its default. An invalid level on any of these five checks writes one warning to standard error and uses the default.
+An omitted entry keeps its default. An invalid level on any of these checks writes one warning to standard error and uses the default.
 Sift ignores unknown rule keys in `lint.settings`. It checks simple levels only for supported lint rules.
 Malformed TOML, a missing file or an invalid selection stops the command before checking files.
 

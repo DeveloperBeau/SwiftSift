@@ -1853,3 +1853,71 @@ fn ruleScansKeepDetachedCombiningMarksWithTheRecoveredName() {
     let name = format!("{}as", "\u{301}".repeat(4096));
     expect(&format!("{name}!"), &[(word, &name), (symbol, "!")]);
 }
+
+#[test]
+fn aRawFinalContinuationKeepsItsEscapeAndClosingIndentationTogether() {
+    for newline in ["\n", "\r", "\r\n"] {
+        for hashes in ["#", "##", "####"] {
+            for indentation in ["", "  ", "\t"] {
+                for gap in ["", " ", "\t"] {
+                    let end = format!("\\{hashes}{gap}{newline}{indentation}");
+                    for value in ["", " ", "x"] {
+                        let source = format!(
+                            "{hashes}\"\"\"{newline}{indentation}{value}{end}\"\"\"{hashes}"
+                        );
+                        let mut parts = vec![
+                            (stringDelimiter, hashes),
+                            (stringDelimiter, "\"\"\""),
+                            (stringLayout, newline),
+                        ];
+                        if !indentation.is_empty() {
+                            parts.push((stringLayout, indentation));
+                        }
+                        if !value.is_empty() {
+                            parts.push((stringSegment, value));
+                        }
+                        parts.extend([
+                            (stringLayout, end.as_str()),
+                            (stringDelimiter, "\"\"\""),
+                            (stringDelimiter, hashes),
+                        ]);
+                        expect(&source, &parts);
+                    }
+                }
+            }
+        }
+    }
+}
+
+#[test]
+fn aFinalContinuationStillRequiresMatchingHashesAndIndentation() {
+    for newline in ["\n", "\r", "\r\n"] {
+        reject(
+            &format!("\"\"\"{newline}  \\ \t{newline}  \"\"\""),
+            0,
+            "Continuation before closing delimiter",
+        );
+        reject(
+            &format!("#\"\"\"{newline} \\#{newline}  \"\"\"#"),
+            4 + newline.len(),
+            "Invalid multiline indentation",
+        );
+        reject(
+            &format!("#\"\"\"{newline}\\##{newline}\"\"\"#"),
+            0,
+            "Invalid string escape",
+        );
+        expect(
+            &format!("##\"\"\"{newline}\\#{newline}\"\"\"##"),
+            &[
+                (stringDelimiter, "##"),
+                (stringDelimiter, "\"\"\""),
+                (stringLayout, newline),
+                (stringSegment, "\\#"),
+                (stringLayout, newline),
+                (stringDelimiter, "\"\"\""),
+                (stringDelimiter, "##"),
+            ],
+        );
+    }
+}

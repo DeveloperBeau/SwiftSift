@@ -48,7 +48,8 @@ impl Scanner<'_> {
                 let trimmed = following.trim_start_matches([' ', '\t']);
                 let indentation = &following[..following.len() - trimmed.len()];
                 if closing(trimmed) {
-                    if escape.is_some() {
+                    // Swift accepts a final escaped break only with raw delimiters.
+                    if hashes == 0 && escape.is_some() {
                         return Err(error("Continuation before closing delimiter"));
                     }
                     self.take(stringSegment, cursor);

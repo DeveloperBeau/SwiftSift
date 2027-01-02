@@ -212,9 +212,9 @@
 
 ## Key path components
 
-- Trap. Spaces around `??` can suggest that a key path has ended.
-- Evidence. Swift parsed both marks after a bare key path as components. SwiftLint reported both attempts after the switch. It skipped both when the path was in parentheses.
-- Rule. Test the same marks after a bare key path and a grouped key path. Check collection and tuple subjects separately from scalar literals.
+- Trap. Question and exclamation marks can be key path components or an operator.
+- Evidence. Swift reads attached marks as components. After a space it reads an operator, even before an implicit member with a closure. Treating that member as a component hid every finding in the condition and the body.
+- Rule. End the path at a separated mark. Test a name, a closure and an implicit member as the next operand.
 
 ## Generic key paths in switch subjects
 
@@ -269,3 +269,279 @@
 - Trap. Swift can skip a scalar between two tokens without separating an operator from its operand.
 - Evidence. A nonbreaking space between `try` and a bang removed the diagnostic. An em space kept the diagnostic. After a name and a nonbreaking space, the cast started at byte column 4 and UTF-16 column 3.
 - Rule. Preserve the original spans. Distinguish an unknown scalar from a name that starts with a combining mark. Check both reporters and the unchanged input.
+
+## A reference followed by a call
+
+- Trap. Parentheses after a name can list argument labels without supplying values.
+- Evidence. SwiftLint skipped a reference to `assert(_:)` and flagged its invocation with `false`.
+- Rule. Keep the name until the next value list or trailing closure confirms an invocation. Test the reference alone too.
+
+## Generic commas and nested calls
+
+- Trap. A comma after an opening angle can belong to a specialization or a comparison.
+- Evidence. In a localization call, `A<X, Y>.key` kept the next unlabeled argument in the key position. In `a < b, c > d`, the key started at `c`.
+- Rule. Keep the direct arguments until the following syntax settles the role of the angle. Test a call inside an attribute and a call inside an ordinary tuple separately.
+
+## Diagnostic order in nested calls
+
+- Trap. A nested call finishes before its enclosing call.
+- Evidence. The outer localization lookup started before the inner lookup. Reporting on close reversed the order of the two bundle diagnostics.
+- Rule. Order the original spans before reporting. Check both the key and the comment when a nested call separates them.
+
+## Call names in key paths
+
+- Trap. The context keeps an empty spelling for the backslash before a key path root.
+- Evidence. A recovered root named like a random function produced a warning. A call inside a key path subscript still needed its warning.
+- Rule. Check the previous token boundary for a backslash. Leave later subscript arguments and string interpolation available to call checks.
+
+## Operators after a generic argument
+
+- Trap. The scanner can read the last angle and the next operator as one token.
+- Evidence. In `x as A<B,C>+other`, the comma separates types. In `A<B,C>+other`, Swift reads two comparisons. A space between `&` and its operand can also change the role of an earlier comma.
+- Rule. Count the angles before classifying the suffix. Test required types, possible specializations and prefix operators together.
+
+## Line breaks inside calls and declarations
+
+- Trap. A line break can end an initializer or continue it.
+- Evidence. A member call on the next line lost its argument. A leading colon hid the last ternary operand. A second binding in a switch label hid the first call in the body.
+- Rule. Check the next token before ending a statement. Keep switch patterns in the same label through the last binding.
+
+## Calls after function types
+
+- Trap. A result type before a brace looks like a call with a trailing closure.
+- Evidence. A function with an async result named like a random function gained an extra warning. A call after a cast to a function type still needed a warning.
+- Rule. Track the declaration through its effects and result. End a cast before the next operand.
+
+## Empty multiline messages
+
+- Trap. A multiline literal can have no content line or one empty line.
+- Evidence. SwiftLint accepted adjacent delimiter lines and a line continuation. It reported a single blank content line.
+- Rule. Count layout breaks separately from content. A single final raw continuation can close one empty content line. An interior continuation adds another break.
+
+## Type arguments inside initializers
+
+- Trap. A comma can belong to a generic clause, a parameter list or a group of bindings.
+- Evidence. A constructor with two type arguments hid a nested call in a property initializer. A comparison before the next property also contained a left angle.
+- Rule. Keep the initializer available through the closing angle. Let a new annotation start a type. Check both in members and parameters.
+
+## Observers following a function name
+
+- Trap. A brace after an unqualified name can start an observer.
+- Evidence. SwiftLint skipped the initial name before an attributed `willSet` block. It also skipped the outer name in `drand48 { didSet() }` and reported it when the first word was escaped. It still reported calls inside the attribute arguments and the observer.
+- Rule. Inspect the first word after the attribute list. Continue checking the body and every nested expression.
+
+## Contextual names before comparisons
+
+- Trap. A contextual modifier can also name the left side of a comparison.
+- Evidence. In `any < b, c > d` the comma separates two arguments. In `any P<B,C>` it belongs to the type.
+- Rule. Require a name after the modifier. Track whether the preceding token can take a specialization.
+
+## Line breaks inside type arguments
+
+- Trap. A closing angle at the start of a line can look like a prefix operator.
+- Evidence. The call in a multiline property initializer disappeared after the last type argument. A comparison before another declaration needed the line break.
+- Rule. Record the range through a closing angle. Keep the boundary after an unfinished comparison. Check nested lists, switch labels and switch subjects.
+
+## Type names in declarations
+
+- Trap. An actor name can follow attributes or a switch label. The same word can appear as a type or value.
+- Evidence. A modifier before an actor exposed its last constraint as a call. An annotation ending in `actor` hid the call on the following line.
+- Rule. Distinguish declaration positions from annotation and conditional expression positions. Check the header and the following body together.
+
+## Members before angle brackets
+
+- Trap. A leading period does not always introduce a member that can take type arguments.
+- Evidence. SwiftLint selected `X` as the key after `.c<S,X>.k`. It selected the next argument after `a.c<S,X>.k`.
+- Rule. Track the base of the member. Keep key path properties distinct from a metatype on the root.
+
+## Calls after a type annotation
+
+- Trap. A contextual word at the start of a line may introduce a function effect or an invocation.
+- Evidence. A call inside `async(drand48())` went missing after an alias for a tuple. An async function type still needed its result type.
+- Rule. Check what follows `async`. Keep the declaration open for its effect list and arrow.
+
+## Calls after closing braces
+
+- Trap. A closing brace can finish a declaration or one argument of a call.
+- Evidence. A call in `Button { a() } label: { b() }.frame(width: drand48())` lost its warning. A new closure after a function body also lost calls.
+- Rule. Preserve a label between trailing closures. End a declaration at its body. Test the first expression after both braces.
+
+## Declaration targets in attributes
+
+- Trap. A declaration attribute can refer to a function by writing its name with parentheses.
+- Evidence. `@_implements(P, drand48())` gained a warning. A nested attribute argument and a type attribute with the same spelling still needed warnings.
+- Rule. Determine the owner of the attribute before reading the target. Give nested argument lists their own context.
+
+## Line breaks in declaration headers
+
+- Trap. A generic parameter can start with `let`. A modifier or an effect can end a line.
+- Evidence. An integer parameter hid the scope of an enum. A wrapped pack expansion exposed its type as a call. A comparison used a closing angle from the next actor declaration.
+- Rule. Preserve the pending member scope and the type after a modifier. End lookahead before an unrelated name on the next line.
+
+## Contextual prefixes and member names
+
+- Trap. A word can require an operand or finish a reference.
+- Evidence. SwiftLint selected different keys for `repeat .c<S,X>.k` and `a.repeat .c<S,X>.k`. The spaces in `consume <S,X>.k` and `consume < S,X>.k` also changed the selected key.
+- Rule. Check the base, the preceding type and the gaps on both sides of the operator. Keep a line break in a comment visible.
+
+## Pack elements and type names
+
+- Trap. An ampersand after a cast can be a binary operator. A modifier can be the last name in the type.
+- Evidence. The cast in `a as each T<() -> V> & drand48()` hid the call. A declaration ending in `each any` hid the first call on the next line.
+- Rule. Keep the outer pack element through nested function types. End it before a binary ampersand. Check which modifiers can still precede a name after an attribute or an isolation argument.
+
+## Labels before default values
+
+- Trap. A keyword before a parameter name can look like a condition or a declaration.
+- Evidence. The label in `func f<T>(for a: V = drand48 { 1 }) {}` hid the call. Treating the entire parameter list as labels exposed the body of a real condition.
+- Rule. Classify the names before the colon. Parse the default as its own expression.
+
+## Module selectors and call sites
+
+- Trap. A pair of colons can look like a label followed by a type annotation.
+- Evidence. A call to `Swift::fatalError()` lost its warning. A selector inside a type argument also split a localization key.
+- Rule. Read a module selector with its name before classifying labels or types. Retain both the full range and the selected name.
+
+## Accessor prefixes
+
+- Trap. Searching for an attribute's closing parenthesis can revisit the rest of a malformed file for every call.
+- Evidence. Doubling a repeated unclosed prefix nearly quadrupled the scan time. A qualified attribute also suppressed an ordinary closure.
+- Rule. Read the prefix once at the depth of its block. Recognize simple attributes before an accessor, including `init`.
+
+## Casts in attribute arguments
+
+- Trap. A cast in an attribute argument can overwrite the enclosing type or lose its own generic arguments.
+- Evidence. A comma inside `Box<A, B>` moved a localization warning from the key to `B`. The outer cast still needed its type after the attribute.
+- Rule. Save the surrounding cast at each attribute argument list. Restore it only at its matching close.
+
+## Attribute ownership across boundaries
+
+- Trap. A closure signature can precede a declaration. A comma can precede a type inside a requirement.
+- Evidence. A replacement target after `in` gained a warning. A call inside the second type argument lost one.
+- Rule. Keep declaration attributes together across a transfer or a case label. Keep type attributes inside generic and requirement lists.
+
+## Prefix operators after a type
+
+- Trap. A contextual modifier can be a complete type. A separated exclamation mark can be an operator.
+- Evidence. A type named `sending` hid a call on the next line. The right operand of `a ! drand48()` also lost its warning.
+- Rule. Check whether a type can follow the modifier. Use the operand and gaps on both sides to distinguish an operator from a type suffix.
+
+## Parameter declarations and patterns
+
+- Trap. A group after a closing angle can declare parameters. A group after `let` can contain expressions.
+- Evidence. A generic function reported an attribute target as a call. A case tuple hid a real call and a forced attempt.
+- Rule. Classify the signature and the pattern before opening the group. Exercise both with a call in the body.
+
+## Commas after a comparison
+
+- Trap. A later attribute can have type arguments even when a comparison in the preceding default value has no closing angle.
+- Evidence. After `x < y,` the closing angle of a generic attribute incorrectly kept the previous parameter open.
+- Rule. Keep the ranges of matched pairs. Check the commas before, between and inside nested clauses.
+
+## Closure parameters and attributes
+
+- Trap. A capture list or an attribute argument can precede the parameter list. An attribute argument can contain another closure.
+- Evidence. The target after a capture list gained a warning. A tuple followed by an async call lost a warning.
+- Rule. Confirm the signature at `in`. Track matching groups by depth and keep nested arguments visible.
+
+## Statements after a condition
+
+- Trap. Two adjacent blocks can also be a condition body followed by a closure statement.
+- Evidence. The expression after `if true { b }` lost calls, casts and attempts. A call condition could still take the first block as a trailing closure.
+- Rule. Use the final subject to decide whether it can take a closure. Check the first operand after both blocks.
+
+## Line breaks around module selectors
+
+- Trap. A line break before the colons and one after them have different meanings.
+- Evidence. A missing selection after `M::` moved a later warning to the module and exposed a call inside a broken argument.
+- Rule. Keep a selected name on the line of the colons. Resume a separate statement at its own location.
+
+## The first token inside a brace
+
+- Trap. A call can take a trailing closure even when its last statement ends on another line.
+- Evidence. A break immediately after the opening brace exposed the next call. A break after the first statement left it hidden. A nested conditional compilation block also exposed the call.
+- Rule. Check the gap before the first token. Keep compilation directives inside the block separate from earlier directives and from text inside comments or strings.
+
+## Effects and loops
+
+- Trap. An async call can follow a parenthesized expression. A later loop also contains the word `in`.
+- Evidence. The first expression in a function body lost a forced attempt. A closure in a return type attribute made a parameter target look like a call.
+- Rule. Check the token after the effect. Keep statements inside an attribute argument separate from the outer signature.
+
+## Shorthand bindings
+
+- Trap. A condition can end with a type annotation and no initializer.
+- Evidence. The closure after a typed binding lost its first operand. A comma inside a generic type did not start a new condition.
+- Rule. Close the condition at the end of the type. Release the type at a separate condition or an initializer.
+
+## Condition names before a body
+
+- Trap. A brace after a name can start a trailing closure. Another brace can open the next statement.
+- Evidence. A multiline body made a bare name look like a call. A body starting with `didSet()` hid a forced attempt after the next closure.
+- Rule. Use the same body decision for the pending name and the following expression. Ignore attribute arguments and unrelated operand closures.
+
+## Conditional expressions in lists
+
+- Trap. The colon in an argument can introduce an expression with a typed binding.
+- Evidence. A call after a labelled conditional disappeared. A type in an argument gained a warning. A comma in the first arm of a ternary hid the last call in the other arm.
+- Rule. Keep value colons separate from statement labels. End the binding at its body. Preserve each question from the surrounding expression.
+
+## Condition separators after a type
+
+- Trap. A key path or an isolation specifier can outlive its part of a condition.
+- Evidence. A trailing closure after `where` hid the forced attempt in the next operand. A call after a cast to an isolated function type disappeared.
+- Rule. Release the subject at an outer comma, `in` or `where`. Keep member names and nested type arguments together.
+
+## Conditions inside declarations and calls
+
+- Trap. An initializer and its declaration can share a nesting depth.
+- Evidence. A comma in a default argument hid the next call. In a localization argument it moved the key warning to the second condition.
+- Rule. Let the active condition own its separators. Return to the outer list when the condition ends.
+
+## Conditional members
+
+- Trap. A compilation directive can continue a value through member access.
+- Evidence. A postfix block turned a bare condition name into a call. A nested statement branch after a type alias hid the first free call.
+- Rule. Keep the expression open through member branches. Reset the declaration role at the first statement of an ordinary branch.
+
+## A member after a type annotation
+
+- Trap. A type can end with the same token as a value before a compilation directive.
+- Evidence. Swift accepted a local annotation followed by an inactive member and a call to `fatalError()` in the other branch. The check missed the call.
+- Rule. A leading period can continue a value. After a declaration, start a statement branch even when its first token is a period.
+
+## Alternate branches in a member chain
+
+- Trap. The tokens after `#else` and a condition after `#elseif` have different prefixes.
+- Evidence. A nested directive at either prefix hid two calls in a member initializer and made a bare condition look like a call.
+- Rule. Carry the confirmed base into both kinds of alternate. Keep it through empty nested branches.
+
+## Closures after optional components
+
+- Trap. A run of question marks can be an operator or part of a key path.
+- Evidence. A closure after an isolated type produced a false call in the next condition.
+- Rule. Treat attached marks as path components. Treat separated marks as an operator with a new operand. Check a grouped path as a control.
+
+## Conditional values and closure operands
+
+- Trap. A brace can end one operand while its surrounding condition continues.
+- Evidence. SwiftLint kept the forced attempt in a conditional value after a key path body. It also kept both operations after a closure that took another closure.
+- Rule. Distinguish values from statements. Let the enclosing condition, argument list or binding own its comma. Pair each implicit member with a grouped operand and a direct body.
+
+## Compact comparisons
+
+- Trap. An operator can touch both operands.
+- Evidence. Treating an attached comparison as a prefix hid a forced cast and a call.
+- Rule. Check both operator boundaries.
+
+## Faults in a reference tool
+
+- Trap. A reference tool can lose a warning because its own parser rejects valid code.
+- Evidence. Swift compiles a call whose first argument is a bare key path followed by `?? 1`. SwiftLint 0.65.1 reads the rest as unexpected text and misses a finding in the second argument. With parentheses around the key path it reports the finding.
+- Rule. Read the rule documentation first. Then check that Swift compiles the input and compare the same input with a plain name. Report the finding when only the reference parser hides it.
+
+## Contextual words as type names
+
+- Trap. Swift accepts `nonisolated` as the name of a type, although it is also part of a specifier.
+- Evidence. After an annotation with that name, a call on the next line lost its finding. SwiftLint reported a call with arguments there and missed a call without them.
+- Rule. End the type at the line break. Check every contextual word that Swift accepts as a type name.

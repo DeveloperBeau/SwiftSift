@@ -7,11 +7,36 @@ pub enum DiagnosticRule {
     forceTry,
     /// A transfer to the next switch case.
     fallthrough,
+    /// A call to an older random number function.
+    legacyRandom,
+    /// A call to an older image context function.
+    legacyUigraphicsFunction,
+    /// An XCTFail call without a message.
+    xctfailMessage,
+    /// A fatalError call without a message.
+    fatalErrorMessage,
+    /// A call that asserts a literal false condition.
+    discouragedAssert,
+    /// A localized string key or comment that requires evaluation.
+    nslocalizedstringKey,
+    /// A localized string lookup without a bundle argument.
+    nslocalizedstringRequireBundle,
 }
 
 impl DiagnosticRule {
     /// Every rule in this family that can run on its own.
-    pub const All: [Self; 3] = [Self::forceCast, Self::forceTry, Self::fallthrough];
+    pub const All: [Self; 10] = [
+        Self::forceCast,
+        Self::forceTry,
+        Self::fallthrough,
+        Self::legacyRandom,
+        Self::legacyUigraphicsFunction,
+        Self::xctfailMessage,
+        Self::fatalErrorMessage,
+        Self::discouragedAssert,
+        Self::nslocalizedstringKey,
+        Self::nslocalizedstringRequireBundle,
+    ];
 
     /// Resolves a family-qualified selection with exact native spelling.
     pub fn named(name: &str) -> Option<Self> {
@@ -26,6 +51,13 @@ impl DiagnosticRule {
             Self::forceCast => "lint/forceCast",
             Self::forceTry => "lint/forceTry",
             Self::fallthrough => "lint/fallthrough",
+            Self::legacyRandom => "lint/legacyRandom",
+            Self::legacyUigraphicsFunction => "lint/legacyUigraphicsFunction",
+            Self::xctfailMessage => "lint/xctfailMessage",
+            Self::fatalErrorMessage => "lint/fatalErrorMessage",
+            Self::discouragedAssert => "lint/discouragedAssert",
+            Self::nslocalizedstringKey => "lint/nslocalizedstringKey",
+            Self::nslocalizedstringRequireBundle => "lint/nslocalizedstringRequireBundle",
         }
     }
 
@@ -35,6 +67,13 @@ impl DiagnosticRule {
             Self::forceCast => "force_cast",
             Self::forceTry => "force_try",
             Self::fallthrough => "fallthrough",
+            Self::legacyRandom => "legacy_random",
+            Self::legacyUigraphicsFunction => "legacy_uigraphics_function",
+            Self::xctfailMessage => "xctfail_message",
+            Self::fatalErrorMessage => "fatal_error_message",
+            Self::discouragedAssert => "discouraged_assert",
+            Self::nslocalizedstringKey => "nslocalizedstring_key",
+            Self::nslocalizedstringRequireBundle => "nslocalizedstring_require_bundle",
         }
     }
 
@@ -44,6 +83,13 @@ impl DiagnosticRule {
             Self::forceCast => "Force Cast",
             Self::forceTry => "Force Try",
             Self::fallthrough => "Fallthrough",
+            Self::legacyRandom => "Legacy Random",
+            Self::legacyUigraphicsFunction => "Legacy UIGraphics Function",
+            Self::xctfailMessage => "XCTFail Message",
+            Self::fatalErrorMessage => "Fatal Error Message",
+            Self::discouragedAssert => "Discouraged Assert",
+            Self::nslocalizedstringKey => "NSLocalizedString Key",
+            Self::nslocalizedstringRequireBundle => "NSLocalizedString Require Bundle",
         }
     }
 
@@ -59,7 +105,21 @@ mod Tests {
 
     #[test]
     fn reportsRetainTheirOwnNamesAndDefaultSeverities() {
-        assert_eq!(DiagnosticRule::All, [forceCast, forceTry, fallthrough]);
+        assert_eq!(
+            DiagnosticRule::All,
+            [
+                forceCast,
+                forceTry,
+                fallthrough,
+                legacyRandom,
+                legacyUigraphicsFunction,
+                xctfailMessage,
+                fatalErrorMessage,
+                discouragedAssert,
+                nslocalizedstringKey,
+                nslocalizedstringRequireBundle
+            ]
+        );
         for (name, value, id, label, error) in [
             (
                 "lint/forceCast",
@@ -74,6 +134,55 @@ mod Tests {
                 fallthrough,
                 "fallthrough",
                 "Fallthrough",
+                false,
+            ),
+            (
+                "lint/legacyRandom",
+                legacyRandom,
+                "legacy_random",
+                "Legacy Random",
+                false,
+            ),
+            (
+                "lint/legacyUigraphicsFunction",
+                legacyUigraphicsFunction,
+                "legacy_uigraphics_function",
+                "Legacy UIGraphics Function",
+                false,
+            ),
+            (
+                "lint/xctfailMessage",
+                xctfailMessage,
+                "xctfail_message",
+                "XCTFail Message",
+                false,
+            ),
+            (
+                "lint/fatalErrorMessage",
+                fatalErrorMessage,
+                "fatal_error_message",
+                "Fatal Error Message",
+                false,
+            ),
+            (
+                "lint/discouragedAssert",
+                discouragedAssert,
+                "discouraged_assert",
+                "Discouraged Assert",
+                false,
+            ),
+            (
+                "lint/nslocalizedstringKey",
+                nslocalizedstringKey,
+                "nslocalizedstring_key",
+                "NSLocalizedString Key",
+                false,
+            ),
+            (
+                "lint/nslocalizedstringRequireBundle",
+                nslocalizedstringRequireBundle,
+                "nslocalizedstring_require_bundle",
+                "NSLocalizedString Require Bundle",
                 false,
             ),
         ] {
